@@ -1100,6 +1100,10 @@
         <span id="clientDbLedText">Offline</span>
       </div>
     </div>
+    <div id="waiterOrderBanner" style="display:none; background:var(--accent); color:#111; padding:10px 14px; font-weight:800; align-items:center; justify-content:space-between; gap:10px;">
+      <span>👤 Ordine preso dal cameriere</span>
+      <button onclick="cancelWaiterOrder()" style="background:#111; color:#fff; border:none; border-radius:8px; padding:8px 12px; font-weight:800; cursor:pointer;">← Torna ai tavoli</button>
+    </div>
     <div class="client-table-hero" onclick="openClientTableSelector()" title="Tocca per cambiare tavolo (se consentito)">
       <img id="clientLogoImg" class="client-logo-img" alt="Logo locale" />
       <div class="client-table-col">
@@ -1116,8 +1120,9 @@
         Ordine ricevuto!<br>
         Lo portiamo al tavolo <span id="confirmedTableNum">12</span>.
       </div>
+      <p style="margin:10px 0 0; font-size:0.95rem; opacity:0.85;">Siete in più persone? Ognuno può inviare il proprio ordine: arrivano separati, numerati per il cameriere.</p>
       <button class="btn-order-again" onclick="startAnotherOrder()">
-        Ordina ancora
+        Invia un altro ordine
       </button>
     </div>
 
@@ -1327,6 +1332,7 @@
         <button class="btn-step-minus" style="width:38px; height:38px;" onclick="closeTableDetailModal()">✕</button>
       </div>
       <div id="detailModalBody" style="margin-bottom:16px;"></div>
+      <button class="btn-primary-full" id="btnTakeOrder" style="margin-bottom:10px;" onclick="startWaiterOrder()">➕ Prendi ordine al tavolo</button>
       <button class="btn-primary-full" style="background:var(--green);" id="btnFreeTable" onclick="freeCurrentDetailTable()">
         Incassa (Segna Pagato) e Libera Tavolo
       </button>
@@ -1416,6 +1422,9 @@
     let clientTable = 12;
     let clientCart = {};
     let clientOrderingAgain = false;
+    let waiterOrderMode = false;
+    let isSendingOrder = false;
+    let lastOrderSig = null;
     let gestoreUnlocked = false;
     let selectedDetailTable = null;
     let currentActiveTab = "cliente";
@@ -2109,6 +2118,7 @@
     // 1. LOGICA CLIENTE
     // =========================================================================
     function renderClientView() {
+      document.getElementById("waiterOrderBanner").style.display = waiterOrderMode ? "flex" : "none";
       document.getElementById("clientTableNum").textContent = clientTable;
       document.getElementById("confirmedTableNum").textContent = clientTable;
 
@@ -2239,7 +2249,14 @@
         }
       });
 
-      if (items.length === 0) return;
+      if (items.length === 0 || isSendingOrder) return;
+
+      const sig = items.map((i) => i.name + "x" + i.qty).sort().join("|") + "@" + clientTable;
+      if (lastOrderSig && lastOrderSig.sig === sig && Date.now() - lastOrderSig.ts < 90000) {
+        if (!confirm("Hai appena inviato lo stesso ordine. Vuoi inviarlo di nuovo?")) return;
+      }
+      isSendingOrder = true;
+      lastOrderSig = { sig, ts: Date.now() };
 
       const hasBar = items.some((i) => i.dept === "bar");
       const hasCucina = items.some((i) => i.dept === "cucina");
@@ -2255,17 +2272,26 @@
         deliveredByWaiter: false,
         paid: false,
         paidTime: null,
+        source: waiterOrderMode ? "cameriere" : "cliente",
+        takenBy: waiterOrderMode ? getWho("cameriere") : "",
         items: items
       };
 
       appState.orders.push(newOrder);
       clientCart = {};
       clientOrderingAgain = false;
+      if (waiterOrderMode) {
+        waiterOrderMode = false;
+        switchTab("cameriere");
+        showToast(`Ordine inviato al Tavolo ${newOrder.table}!`);
+      }
       await syncSingleOrderToCloud(newOrder);
-      await syncTableOccupancyToCloud(clientTable, true);
+      await syncTableOccupancyToCloud(newOrder.table, true);
+      isSendingOrder = false;
     }
 
     function openClientTableSelector() {
+      if (isClientQrSession && appState.qrMode !== "single_qr") return;
       const grid = document.getElementById("clientPickGrid");
       grid.innerHTML = "";
       for (let i = 1; i <= appState.maxTables; i++) {
@@ -2440,6 +2466,39 @@
       if (ord.readyByCucina) parts.push("cucina: " + ord.readyByCucina);
       if (ord.readyByBar) parts.push("bar: " + ord.readyByBar);
       return parts.length ? `<span class="ticket-meta" style="display:block;">✅ ${escHtml(parts.join(" • "))}</span>` : "";
+    }
+
+    function orderTag(ord) {
+      const same = appState.orders
+        .filter((o) => o.table === ord.table && !o.paid)
+        .sort((a, b) => a.createdAt - b.createdAt);
+      let out = "";
+      if (same.length > 1) {
+        const idx = same.findIndex((o) => o.id === ord.id) + 1;
+        out += ` • <strong style="color:var(--accent);">Ordine ${idx} di ${same.length}</strong>`;
+      }
+      if (ord.source === "cameriere") {
+        out += ` • 👤 ${escHtml(ord.takenBy || "cameriere")}`;
+      }
+      return out;
+    }
+
+    function startWaiterOrder() {
+      if (!selectedDetailTable) return;
+      clientTable = selectedDetailTable;
+      clientCart = {};
+      clientOrderingAgain = true;
+      waiterOrderMode = true;
+      closeTableDetailModal();
+      switchTab("cliente");
+      window.scrollTo(0, 0);
+    }
+
+    function cancelWaiterOrder() {
+      waiterOrderMode = false;
+      clientCart = {};
+      clientOrderingAgain = false;
+      switchTab("cameriere");
     }
 
     function setQrMode(mode) {
@@ -2638,7 +2697,7 @@
               <div class="ticket-top-row">
                 <div class="ticket-table-line">
                   <span class="ticket-big-num">${ord.table}</span>
-                  <span class="ticket-meta">tavolo • ${ord.time}</span>
+                  <span class="ticket-meta">tavolo • ${ord.time}${orderTag(ord)}</span>
                 </div>
                 ${isReady ? `<span class="ready-pill-alert">🔔 PRONTO!</span>` : ""}
               </div>
@@ -2704,7 +2763,7 @@
               <div class="ticket-top-row">
                 <div class="ticket-table-line">
                   <span class="ticket-big-num">${ord.table}</span>
-                  <span class="ticket-meta">tavolo • ${ord.time}</span>
+                  <span class="ticket-meta">tavolo • ${ord.time}${orderTag(ord)}</span>
                 </div>
                 ${readyByLabel(ord)}${isAnyReady ? `<span class="ready-pill-alert">🔔 DA RITIRARE!</span>` : ""}
               </div>
