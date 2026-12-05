@@ -9,7 +9,6 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <title>Ordini Tavoli - Caffè Museo</title>
-  <!-- Libreria QRCode per generazione istantanea e stampa -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root {
@@ -74,6 +73,7 @@
       text-align: center;
       white-space: nowrap;
       transition: all 0.15s;
+      position: relative;
     }
 
     .nav-tab.active {
@@ -81,7 +81,23 @@
       color: #0b0e14;
     }
 
-    /* LED STATO CONNESSIONE DATABASE (ONLINE / OFFLINE) */
+    .tab-badge-count {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 900;
+      background: var(--red);
+      color: #ffffff;
+      vertical-align: middle;
+    }
+    .nav-tab.active .tab-badge-count {
+      background: #0b0e14;
+      color: var(--accent);
+    }
+
+    /* LED STATO CONNESSIONE DATABASE */
     .db-led-badge {
       display: inline-flex;
       align-items: center;
@@ -94,6 +110,7 @@
       background: var(--card);
       color: var(--text-muted);
       white-space: nowrap;
+      cursor: pointer;
     }
     .db-led-dot {
       width: 10px;
@@ -125,7 +142,7 @@
       margin-bottom: 4px;
     }
 
-    /* TASTO SCHERMO SEMPRE ACCESO (WAKE LOCK) */
+    /* TASTO SCHERMO SEMPRE ACCESO */
     .btn-wakelock {
       padding: 8px 10px;
       border-radius: 10px;
@@ -157,7 +174,6 @@
       display: block;
     }
 
-    /* TITOLI CON BARRA GIALLA A SINISTRA (Viste Gestione/Staff) */
     .section-heading {
       display: flex;
       align-items: center;
@@ -217,7 +233,7 @@
     }
 
     /* =========================================================================
-       1. VISTA CLIENTE (CON LOGO AFFIANCATO AL NUMERO DEL TAVOLO)
+       1. VISTA CLIENTE
        ========================================================================= */
     .client-table-hero {
       display: flex;
@@ -314,7 +330,6 @@
       gap: 12px;
       transition: all 0.18s ease;
     }
-    /* QUANDO IL CLIENTE SELEZIONA UN PRODOTTO: IL QUADRATO DIVENTA GIALLO */
     .product-row-card.selected {
       background: var(--accent);
       border-color: #fde68a;
@@ -452,7 +467,7 @@
     }
 
     /* =========================================================================
-       2. VISTA GESTORE (LOGO + GENERATORE QR + TAVOLI + PRODOTTI)
+       2. VISTA GESTORE / ADMIN
        ========================================================================= */
     .page-big-title {
       font-size: 2rem;
@@ -1024,7 +1039,6 @@
       color: #0b0e14;
     }
 
-    /* STILE DEDICATO ALLA STAMPA DEI QR CODE */
     @media print {
       body {
         background: #ffffff !important;
@@ -1059,15 +1073,15 @@
 </head>
 <body>
 
-  <!-- BARRA DI NAVIGAZIONE + TASTO SCHERMO SEMPRE ACCESO -->
+  <!-- BARRA DI NAVIGAZIONE -->
   <nav class="top-nav" id="topNav">
     <button class="nav-tab" data-tab="gestore" onclick="requestGestoreTab()">Admin</button>
     <button class="nav-tab active" data-tab="cliente" onclick="switchTab('cliente')">Cliente</button>
-    <button class="nav-tab" data-tab="cucina" onclick="switchTab('cucina')">Cucina</button>
-    <button class="nav-tab" data-tab="bar" onclick="switchTab('bar')">Bar</button>
-    <button class="nav-tab" data-tab="cameriere" onclick="switchTab('cameriere')">Cameriere</button>
+    <button class="nav-tab" data-tab="cucina" onclick="switchTab('cucina')">Cucina<span class="tab-badge-count" id="badgeCucina" style="display:none;">0</span></button>
+    <button class="nav-tab" data-tab="bar" onclick="switchTab('bar')">Bar<span class="tab-badge-count" id="badgeBar" style="display:none;">0</span></button>
+    <button class="nav-tab" data-tab="cameriere" onclick="switchTab('cameriere')">Cameriere<span class="tab-badge-count" id="badgeCameriere" style="display:none;">0</span></button>
     <button class="nav-tab" data-tab="riepilogo" onclick="switchTab('riepilogo')">Riepilogo</button>
-    <div class="db-led-badge offline" id="staffDbLed" title="Stato connessione in tempo reale al database">
+    <div class="db-led-badge offline" id="staffDbLed" onclick="forceCloudRefresh()" title="Tocca per aggiornare subito">
       <span class="db-led-dot"></span>
       <span id="staffDbLedText">Offline</span>
     </div>
@@ -1076,12 +1090,10 @@
     </button>
   </nav>
 
-  <!-- =======================================================================
-       1. PAGINA CLIENTE (Logo affiancato al numero del tavolo)
-       ======================================================================= -->
+  <!-- 1. PAGINA CLIENTE -->
   <section id="view-cliente" class="view-section active">
     <div class="client-db-led-wrap" id="clientDbLedWrap" style="display:none;">
-      <div class="db-led-badge offline" id="clientDbLed">
+      <div class="db-led-badge offline" id="clientDbLed" onclick="forceCloudRefresh()">
         <span class="db-led-dot"></span>
         <span id="clientDbLedText">Offline</span>
       </div>
@@ -1123,16 +1135,13 @@
     </div>
   </div>
 
-  <!-- =======================================================================
-       2. PAGINA GESTORE
-       ======================================================================= -->
+  <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
       <h1 class="page-big-title">Admin</h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
-    <!-- NOME DEL LOCALE -->
     <div class="section-heading no-print">Nome del locale (visibile sotto il tavolo)</div>
     <div class="admin-box no-print">
       <div style="display:flex; gap:8px;">
@@ -1141,7 +1150,6 @@
       </div>
     </div>
 
-    <!-- AGGIUNGI LOGO -->
     <div class="section-heading no-print">Logo del locale (visibile accanto al tavolo)</div>
     <div class="admin-box no-print">
       <div class="logo-upload-row">
@@ -1158,7 +1166,6 @@
       </div>
     </div>
 
-    <!-- NUMERO DI TAVOLI -->
     <div class="section-heading no-print">Numero di tavoli</div>
     <div class="table-counter-row no-print">
       <button class="btn-step-minus" onclick="changeMaxTables(-1)">−</button>
@@ -1167,7 +1174,6 @@
     </div>
     <p class="helper-text no-print">Solo il gestore cambia il numero dei tavoli (fino a 50).</p>
 
-    <!-- MODALITÀ QR -->
     <div class="section-heading no-print">Come entra il cliente</div>
     <div class="qr-mode-card selected no-print" id="modePerTable" onclick="setQrMode('per_table')">
       <h3>Un QR per ogni tavolo</h3>
@@ -1178,12 +1184,11 @@
       <p>Più semplice da stampare, ma si può sbagliare tavolo.</p>
     </div>
 
-    <!-- GENERATORE QR CODE DA STAMPARE -->
     <div class="section-heading no-print">Stampa QR Code dei tavoli</div>
     <div class="admin-box">
       <div class="no-print">
         <label style="font-size:0.85rem; color:var(--text-muted); font-weight:700; display:block; margin-bottom:6px;">
-          Indirizzo sito pubblicato (si aggiorna da solo quando lo pubblichi su GitHub Pages):
+          Indirizzo sito pubblicato:
         </label>
         <input type="text" id="publishedSiteUrlInput" class="input-dark" style="margin-bottom:10px;" oninput="renderQrCodesGrid()" />
         <button class="btn-primary-full" style="background:var(--green);" onclick="window.print()">
@@ -1193,7 +1198,6 @@
       <div class="qr-cards-grid" id="qrCodesGrid"></div>
     </div>
 
-    <!-- PRODOTTI -->
     <div class="section-heading no-print">Categorie e prodotti</div>
     <div class="admin-box no-print">
       <div class="form-grid">
@@ -1216,7 +1220,6 @@
 
     <div class="admin-box no-print" id="gestoreProductsList"></div>
 
-    <!-- PIN ACCESSO STAFF (CUCINA / BAR / CAMERIERE / RIEPILOGO) -->
     <div class="section-heading no-print">PIN Accesso Staff (Cucina, Bar, Cameriere)</div>
     <div class="admin-box no-print">
       <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:10px;">
@@ -1228,7 +1231,6 @@
       </div>
     </div>
 
-    <!-- PASSWORD GESTORE -->
     <div class="section-heading no-print">Password Admin (Sezione Admin)</div>
     <div class="admin-box no-print">
       <div style="display:flex; gap:8px;">
@@ -1238,9 +1240,7 @@
     </div>
   </section>
 
-  <!-- =======================================================================
-       3. PAGINA CUCINA
-       ======================================================================= -->
+  <!-- 3. PAGINA CUCINA -->
   <section id="view-cucina" class="view-section">
     <div class="dept-header-row">
       <h1 class="page-big-title" style="margin:0;">Cucina</h1>
@@ -1249,9 +1249,7 @@
     <div class="orders-feed" id="cucinaOrdersList"></div>
   </section>
 
-  <!-- =======================================================================
-       4. PAGINA BAR
-       ======================================================================= -->
+  <!-- 4. PAGINA BAR -->
   <section id="view-bar" class="view-section">
     <div class="dept-header-row">
       <h1 class="page-big-title" style="margin:0;">Bar</h1>
@@ -1260,9 +1258,7 @@
     <div class="orders-feed" id="barOrdersList"></div>
   </section>
 
-  <!-- =======================================================================
-       5. PAGINA CAMERIERE
-       ======================================================================= -->
+  <!-- 5. PAGINA CAMERIERE -->
   <section id="view-cameriere" class="view-section">
     <div class="dept-header-row">
       <h1 class="page-big-title" style="margin:0;">Cameriere</h1>
@@ -1276,9 +1272,7 @@
     <div class="orders-feed" id="cameriereOrdersList"></div>
   </section>
 
-  <!-- =======================================================================
-       6. PAGINA RIEPILOGO ORDINI (Rossi = Da Pagare | Verdi = Pagati)
-       ======================================================================= -->
+  <!-- 6. PAGINA RIEPILOGO ORDINI -->
   <section id="view-riepilogo" class="view-section">
     <div class="dept-header-row">
       <h1 class="page-big-title" style="margin:0;">Riepilogo Ordini</h1>
@@ -1305,9 +1299,7 @@
     <div class="orders-feed" id="riepilogoOrdersList"></div>
   </section>
 
-  <!-- =======================================================================
-       MODALI
-       ======================================================================= -->
+  <!-- MODALI -->
   <div class="modal-backdrop" id="pwdModal">
     <div class="modal-box">
       <h2 style="margin-bottom:8px;">Accesso Admin</h2>
@@ -1380,7 +1372,7 @@
 
   <script>
     // =========================================================================
-    // STATO APPLICAZIONE
+    // STATO APPLICAZIONE (INIZIALIZZATO PER PRIMO)
     // =========================================================================
     const DEFAULT_STATE = {
       password: "1234",
@@ -1404,6 +1396,14 @@
       orders: []
     };
 
+    function loadLocalState() {
+      try {
+        const saved = localStorage.getItem("caffe_museo_qr_v7");
+        if (saved) return { ...DEFAULT_STATE, ...JSON.parse(saved) };
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
     let appState = loadLocalState();
     let clientTable = 12;
     let clientCart = {};
@@ -1412,10 +1412,17 @@
     let selectedDetailTable = null;
     let currentActiveTab = "cliente";
     let summaryFilter = "all";
+    let hasReceivedInitialCloudSync = false;
+    let isClientQrSession = false;
 
+    function saveLocalCache() {
+      try {
+        localStorage.setItem("caffe_museo_qr_v7", JSON.stringify(appState));
+      } catch (e) {}
+    }
 
     // =========================================================================
-    // CONFIGURAZIONE FIREBASE
+    // CONFIGURAZIONE FIREBASE + DOPPIO CANALE (REALTIME SDK + REST FALLBACK)
     // =========================================================================
     const firebaseConfig = {
       apiKey: "AIzaSyAqSR5Gt3-CgoECG8s3zM-_QE_43Xy4ycg",
@@ -1432,6 +1439,108 @@
     let isDbOnline = false;
     let dbPermissionError = false;
 
+    function normalizeOrders(rawOrders) {
+      if (!rawOrders || typeof rawOrders !== "object") return [];
+      return Object.values(rawOrders)
+        .filter((o) => o && typeof o === "object" && o.id)
+        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    }
+
+    function normalizeOccupiedTables(rawOcc) {
+      const normalized = {};
+      if (Array.isArray(rawOcc)) {
+        rawOcc.forEach((v, idx) => {
+          if (v) normalized[String(idx)] = true;
+        });
+      } else if (rawOcc && typeof rawOcc === "object") {
+        Object.keys(rawOcc).forEach((k) => {
+          if (rawOcc[k]) normalized[String(k)] = true;
+        });
+      }
+      return normalized;
+    }
+
+    function applyCloudRootSnapshot(rootData) {
+      if (!rootData || typeof rootData !== "object") return;
+
+      if (rootData.settings && typeof rootData.settings === "object") {
+        const s = rootData.settings;
+        appState.password = s.password || DEFAULT_STATE.password;
+        appState.staffPin = s.staffPin || DEFAULT_STATE.staffPin;
+        appState.maxTables = s.maxTables || DEFAULT_STATE.maxTables;
+        appState.qrMode = s.qrMode || DEFAULT_STATE.qrMode;
+        appState.venueName = s.venueName !== undefined ? s.venueName : DEFAULT_STATE.venueName;
+        appState.logoDataUrl = s.logoDataUrl || "";
+        if (Array.isArray(s.products)) {
+          appState.products = s.products;
+        }
+      }
+
+      const incomingOrders = normalizeOrders(rootData.orders);
+      const incomingOcc = normalizeOccupiedTables(rootData.occupiedTables);
+
+      const prevOrdersJson = JSON.stringify(appState.orders);
+      const nextOrdersJson = JSON.stringify(incomingOrders);
+      const prevOccJson = JSON.stringify(appState.occupiedTables);
+      const nextOccJson = JSON.stringify(incomingOcc);
+
+      if (hasReceivedInitialCloudSync && prevOrdersJson !== nextOrdersJson) {
+        const oldReadyCount = appState.orders.filter(
+          (o) => o.statusCucina === "pronto" || o.statusBar === "pronto"
+        ).length;
+        const newReadyCount = incomingOrders.filter(
+          (o) => o.statusCucina === "pronto" || o.statusBar === "pronto"
+        ).length;
+
+        if (newReadyCount > oldReadyCount && ["cucina", "bar", "cameriere"].includes(currentActiveTab)) {
+          playAlertSound("pronto");
+        } else if (incomingOrders.length > appState.orders.length && ["cucina", "bar", "cameriere"].includes(currentActiveTab)) {
+          playAlertSound("nuovo");
+          showToast(`Nuovo ordine al Tavolo ${incomingOrders[incomingOrders.length - 1].table}!`);
+        }
+      }
+
+      appState.orders = incomingOrders;
+      appState.occupiedTables = incomingOcc;
+      hasReceivedInitialCloudSync = true;
+      updateDbConnectionLed(true);
+      saveLocalCache();
+
+      if (prevOrdersJson !== nextOrdersJson || prevOccJson !== nextOccJson || !hasReceivedInitialCloudSync) {
+        checkStaffPinGate();
+        renderAllViews();
+      } else {
+        renderAllViews();
+      }
+    }
+
+    // Sincronizzazione HTTPS REST diretta (garantisce ricezione su PC anche se il WebSocket viene filtrato)
+    async function syncFromCloudRest(showFeedback = false) {
+      if (!useFirebase) return;
+      try {
+        const url = `${firebaseConfig.databaseURL}/caffemuseo_live.json?t=${Date.now()}`;
+        const res = await fetch(url, { cache: "no-store" });
+        if (res.status === 401 || res.status === 403) {
+          dbPermissionError = true;
+          updateDbConnectionLed(false, "Errore Permessi DB");
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json();
+        dbPermissionError = false;
+        applyCloudRootSnapshot(data || {});
+        if (showFeedback) {
+          showToast(`Sincronizzato (${appState.orders.length} ordini)`);
+        }
+      } catch (e) {
+        console.warn("REST sync fallback:", e);
+      }
+    }
+
+    function forceCloudRefresh() {
+      syncFromCloudRest(true);
+    }
+
     function updateDbConnectionLed(connected, customLabel = null) {
       isDbOnline = Boolean(connected) && !dbPermissionError;
       const staffLed = document.getElementById("staffDbLed");
@@ -1439,7 +1548,8 @@
       const clientLed = document.getElementById("clientDbLed");
       const clientTxt = document.getElementById("clientDbLedText");
 
-      const label = customLabel || (dbPermissionError ? "Bloccato (Regole DB)" : (isDbOnline ? "Online" : "Offline"));
+      const activeCount = Array.isArray(appState.orders) ? appState.orders.length : 0;
+      const label = customLabel || (dbPermissionError ? "Bloccato (Regole DB)" : (isDbOnline ? `Online (${activeCount})` : "Offline"));
 
       if (staffLed && staffTxt) {
         staffLed.classList.toggle("online", isDbOnline);
@@ -1459,18 +1569,112 @@
       if (String(err.code || err.message).toUpperCase().includes("PERMISSION_DENIED")) {
         dbPermissionError = true;
         updateDbConnectionLed(false, "Errore Permessi DB");
-        alert("⚠️ ATTENZIONE FIREBASE: Le regole del database stanno bloccando la sincronizzazione tra telefono e PC! Vai su Firebase Console > Realtime Database > Regole e imposta .read: true e .write: true.");
+        alert("⚠️ ATTENZIONE FIREBASE: Le regole del database stanno bloccando la sincronizzazione! Vai su Firebase Console > Realtime Database > Regole e imposta .read: true e .write: true.");
       }
     }
 
     if (useFirebase) {
       firebase.initializeApp(firebaseConfig);
       db = firebase.database();
+
       db.ref(".info/connected").on("value", (snap) => {
         updateDbConnectionLed(snap.val() === true);
       });
+
+      // Ascolto globale su `caffemuseo_live` per catturare ogni singola modifica istantaneamente
+      db.ref("caffemuseo_live").on("value", (snap) => {
+        if (snap.exists()) {
+          applyCloudRootSnapshot(snap.val());
+        } else if (!isClientQrSession) {
+          saveSettingsToCloud();
+        }
+      }, handleFirebaseError);
+
+      // Lettura iniziale immediata + controllo periodico ogni 3 secondi (paracadute anti-firewall/proxy PC)
+      syncFromCloudRest(false);
+      setInterval(() => {
+        if (document.visibilityState === "visible") {
+          syncFromCloudRest(false);
+        }
+      }, 3000);
     }
     window.addEventListener("offline", () => updateDbConnectionLed(false));
+
+    // =========================================================================
+    // SCRITTURE ATOMICHE SU CLOUD (SDK + REST BACKUP)
+    // =========================================================================
+    function saveSettingsToCloud() {
+      saveLocalCache();
+      if (useFirebase && db) {
+        const settingsPayload = {
+          password: appState.password,
+          staffPin: appState.staffPin,
+          maxTables: appState.maxTables,
+          qrMode: appState.qrMode,
+          venueName: appState.venueName,
+          logoDataUrl: appState.logoDataUrl,
+          products: appState.products
+        };
+        db.ref("caffemuseo_live/settings").set(settingsPayload, handleFirebaseError);
+      }
+      renderAllViews();
+    }
+
+    async function syncSingleOrderToCloud(orderObj) {
+      saveLocalCache();
+      renderAllViews();
+      if (useFirebase && orderObj && orderObj.id) {
+        try {
+          if (db) {
+            await db.ref(`caffemuseo_live/orders/${orderObj.id}`).set(orderObj);
+          }
+        } catch (err) {
+          handleFirebaseError(err);
+        }
+        // Scrittura diretta REST di sicurezza per garantire che arrivi anche con connessioni mobili instabili
+        try {
+          await fetch(`${firebaseConfig.databaseURL}/caffemuseo_live/orders/${orderObj.id}.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(orderObj)
+          });
+        } catch (e) {}
+      }
+    }
+
+    async function syncTableOccupancyToCloud(tableNum, isOccupied) {
+      if (isOccupied) {
+        appState.occupiedTables[String(tableNum)] = true;
+      } else {
+        delete appState.occupiedTables[String(tableNum)];
+      }
+      saveLocalCache();
+      renderAllViews();
+      if (useFirebase) {
+        try {
+          if (db) {
+            if (isOccupied) {
+              await db.ref(`caffemuseo_live/occupiedTables/${tableNum}`).set(true);
+            } else {
+              await db.ref(`caffemuseo_live/occupiedTables/${tableNum}`).remove();
+            }
+          }
+        } catch (err) {
+          handleFirebaseError(err);
+        }
+        try {
+          await fetch(`${firebaseConfig.databaseURL}/caffemuseo_live/occupiedTables/${tableNum}.json`, {
+            method: isOccupied ? "PUT" : "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: isOccupied ? "true" : null
+          });
+        } catch (e) {}
+      }
+    }
+
+    function saveState() {
+      saveSettingsToCloud();
+    }
 
     // =========================================================================
     // AUDIO NOTIFICA
@@ -1561,134 +1765,10 @@
     }
     document.addEventListener("visibilitychange", reacquireWakeLock);
 
-    let hasReceivedInitialCloudSync = false;
-
-    function loadLocalState() {
-      try {
-        const saved = localStorage.getItem("caffe_museo_qr_v6");
-        if (saved) return { ...DEFAULT_STATE, ...JSON.parse(saved) };
-      } catch (e) {}
-      return JSON.parse(JSON.stringify(DEFAULT_STATE));
-    }
-
-    function saveLocalCache() {
-      try {
-        localStorage.setItem("caffe_museo_qr_v6", JSON.stringify(appState));
-      } catch (e) {}
-    }
-
-    // Salva solo le impostazioni/menu (Admin) senza toccare gli ordini in corso
-    function saveSettingsToCloud() {
-      saveLocalCache();
-      if (useFirebase && db) {
-        const settingsPayload = {
-          password: appState.password,
-          staffPin: appState.staffPin,
-          maxTables: appState.maxTables,
-          qrMode: appState.qrMode,
-          venueName: appState.venueName,
-          logoDataUrl: appState.logoDataUrl,
-          products: appState.products
-        };
-        db.ref("caffemuseo_live/settings").set(settingsPayload, handleFirebaseError);
-      }
-      renderAllViews();
-    }
-
-    // Salva/aggiorna un singolo ordine in tempo reale senza sovrascrivere gli altri
-    function syncSingleOrderToCloud(orderObj) {
-      saveLocalCache();
-      if (useFirebase && db && orderObj && orderObj.id) {
-        db.ref(`caffemuseo_live/orders/${orderObj.id}`).set(orderObj, handleFirebaseError);
-      }
-      renderAllViews();
-    }
-
-    // Aggiorna stato occupato/libero di un singolo tavolo
-    function syncTableOccupancyToCloud(tableNum, isOccupied) {
-      if (isOccupied) {
-        appState.occupiedTables[String(tableNum)] = true;
-      } else {
-        delete appState.occupiedTables[String(tableNum)];
-      }
-      saveLocalCache();
-      if (useFirebase && db) {
-        if (isOccupied) {
-          db.ref(`caffemuseo_live/occupiedTables/${tableNum}`).set(true, handleFirebaseError);
-        } else {
-          db.ref(`caffemuseo_live/occupiedTables/${tableNum}`).remove(handleFirebaseError);
-        }
-      }
-      renderAllViews();
-    }
-
-    // Compatibilità generale
-    function saveState() {
-      saveSettingsToCloud();
-    }
-
-    if (useFirebase && db) {
-      // 1. Ascolto impostazioni & menu in tempo reale
-      db.ref("caffemuseo_live/settings").on("value", (snap) => {
-        if (snap.exists()) {
-          const s = snap.val();
-          appState.password = s.password || DEFAULT_STATE.password;
-          appState.staffPin = s.staffPin || DEFAULT_STATE.staffPin;
-          appState.maxTables = s.maxTables || DEFAULT_STATE.maxTables;
-          appState.qrMode = s.qrMode || DEFAULT_STATE.qrMode;
-          appState.venueName = s.venueName !== undefined ? s.venueName : DEFAULT_STATE.venueName;
-          appState.logoDataUrl = s.logoDataUrl || "";
-          if (Array.isArray(s.products)) {
-            appState.products = s.products;
-          }
-          saveLocalCache();
-          checkStaffPinGate();
-          renderAllViews();
-        } else if (!isClientQrSession) {
-          // Prima inizializzazione del cloud dal dispositivo dello staff
-          saveSettingsToCloud();
-        }
-      }, handleFirebaseError);
-
-      // 2. Ascolto ORDINI in tempo reale (su tutti i dispositivi contemporaneamente)
-      db.ref("caffemuseo_live/orders").on("value", (snap) => {
-        const val = snap.val() || {};
-        const incomingOrders = Object.values(val).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-
-        if (hasReceivedInitialCloudSync) {
-          const oldReadyCount = appState.orders.filter(
-            (o) => o.statusCucina === "pronto" || o.statusBar === "pronto"
-          ).length;
-          const newReadyCount = incomingOrders.filter(
-            (o) => o.statusCucina === "pronto" || o.statusBar === "pronto"
-          ).length;
-
-          if (newReadyCount > oldReadyCount && ["cucina", "bar", "cameriere"].includes(currentActiveTab)) {
-            playAlertSound("pronto");
-          } else if (incomingOrders.length > appState.orders.length && ["cucina", "bar", "cameriere"].includes(currentActiveTab)) {
-            playAlertSound("nuovo");
-          }
-        }
-
-        appState.orders = incomingOrders;
-        hasReceivedInitialCloudSync = true;
-        saveLocalCache();
-        renderAllViews();
-      }, handleFirebaseError);
-
-      // 3. Ascolto STATO TAVOLI in tempo reale
-      db.ref("caffemuseo_live/occupiedTables").on("value", (snap) => {
-        appState.occupiedTables = snap.val() || {};
-        saveLocalCache();
-        renderAllViews();
-      }, handleFirebaseError);
-    }
-
     // =========================================================================
-    // LOGICA PIN STAFF + SERVICE WORKER PWA
+    // LOGICA PIN STAFF
     // =========================================================================
     let currentPinBuffer = "";
-    let isClientQrSession = false;
 
     function isStaffAuthorized() {
       const savedPin = localStorage.getItem("caffe_museo_staff_pin_ok");
@@ -1766,10 +1846,13 @@
       showToast("Nuovo PIN Staff salvato!");
     }
 
+    // Pulisce vecchi Service Worker in cache se presenti
     if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
-      });
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        for (const r of regs) {
+          r.update().catch(() => {});
+        }
+      }).catch(() => {});
     }
 
     // =========================================================================
@@ -1818,7 +1901,7 @@
     }
 
     // =========================================================================
-    // GESTIONE LOGO
+    // GESTIONE LOGO E NOME LOCALE
     // =========================================================================
     function handleLogoUpload(event) {
       const file = event.target.files[0];
@@ -1874,7 +1957,7 @@
       if (!grid) return;
 
       let baseUrl = document.getElementById("publishedSiteUrlInput").value.trim();
-      if (!baseUrl) baseUrl = "https://caffemuseo.github.io/ordini/";
+      if (!baseUrl) baseUrl = "https://caffemuseo.github.io/ordiniqr/";
       baseUrl = baseUrl.split("?")[0];
 
       grid.innerHTML = "";
@@ -1937,7 +2020,7 @@
     }
 
     // =========================================================================
-    // 1. LOGICA CLIENTE (Categorie con sfondo colorato + Card gialla su selezione)
+    // 1. LOGICA CLIENTE
     // =========================================================================
     function renderClientView() {
       document.getElementById("clientTableNum").textContent = clientTable;
@@ -2054,7 +2137,7 @@
       }
     }
 
-    function submitClientOrder() {
+    async function submitClientOrder() {
       const items = [];
       Object.entries(clientCart).forEach(([id, qty]) => {
         const prod = appState.products.find((p) => p.id === id);
@@ -2092,8 +2175,8 @@
       appState.orders.push(newOrder);
       clientCart = {};
       clientOrderingAgain = false;
-      syncSingleOrderToCloud(newOrder);
-      syncTableOccupancyToCloud(clientTable, true);
+      await syncSingleOrderToCloud(newOrder);
+      await syncTableOccupancyToCloud(clientTable, true);
     }
 
     function openClientTableSelector() {
@@ -2116,7 +2199,7 @@
     }
 
     // =========================================================================
-    // 2. LOGICA GESTORE
+    // 2. LOGICA ADMIN
     // =========================================================================
     function requestGestoreTab() {
       if (gestoreUnlocked) {
@@ -2218,7 +2301,9 @@
         btnRemove.style.display = "none";
       }
 
-      renderQrCodesGrid();
+      if (currentActiveTab === "gestore") {
+        renderQrCodesGrid();
+      }
 
       const list = document.getElementById("gestoreProductsList");
       list.innerHTML = "";
@@ -2510,15 +2595,20 @@
       showToast(ord.paid ? `Tavolo ${ord.table} segnato PAGATO!` : `Tavolo ${ord.table} rimesso DA PAGARE`);
     }
 
-    function clearPaidHistory() {
+    async function clearPaidHistory() {
       if (!confirm("Vuoi rimuovere dall'elenco tutti gli ordini già pagati (verdi)?")) return;
       const paidIds = appState.orders.filter((o) => o.paid).map((o) => o.id);
       appState.orders = appState.orders.filter((o) => !o.paid);
       saveLocalCache();
-      if (useFirebase && db) {
-        paidIds.forEach((id) => db.ref(`caffemuseo_live/orders/${id}`).remove(handleFirebaseError));
-      }
       renderAllViews();
+      if (useFirebase) {
+        for (const id of paidIds) {
+          try {
+            if (db) await db.ref(`caffemuseo_live/orders/${id}`).remove();
+            await fetch(`${firebaseConfig.databaseURL}/caffemuseo_live/orders/${id}.json`, { method: "DELETE" });
+          } catch (e) {}
+        }
+      }
       showToast("Storico pagati pulito.");
     }
 
@@ -2594,7 +2684,35 @@
         .join("");
     }
 
+    function updateNavBadges() {
+      const cucinaCount = appState.orders.filter(
+        (o) => o.statusCucina === "attesa" || o.statusCucina === "pronto"
+      ).length;
+      const barCount = appState.orders.filter(
+        (o) => o.statusBar === "attesa" || o.statusBar === "pronto"
+      ).length;
+      const cameriereCount = appState.orders.filter((o) => !o.deliveredByWaiter).length;
+
+      const bCuc = document.getElementById("badgeCucina");
+      const bBar = document.getElementById("badgeBar");
+      const bCam = document.getElementById("badgeCameriere");
+
+      if (bCuc) {
+        bCuc.textContent = cucinaCount;
+        bCuc.style.display = cucinaCount > 0 ? "inline-block" : "none";
+      }
+      if (bBar) {
+        bBar.textContent = barCount;
+        bBar.style.display = barCount > 0 ? "inline-block" : "none";
+      }
+      if (bCam) {
+        bCam.textContent = cameriereCount;
+        bCam.style.display = cameriereCount > 0 ? "inline-block" : "none";
+      }
+    }
+
     function renderAllViews() {
+      updateNavBadges();
       renderClientView();
       renderGestoreView();
       renderCucinaView();
