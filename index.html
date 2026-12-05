@@ -1380,6 +1380,41 @@
 
   <script>
     // =========================================================================
+    // STATO APPLICAZIONE
+    // =========================================================================
+    const DEFAULT_STATE = {
+      password: "1234",
+      staffPin: "1234",
+      maxTables: 20,
+      qrMode: "per_table",
+      venueName: "Caffè Museo",
+      logoDataUrl: "",
+      products: [
+        { id: "p1", cat: "Caffetteria", name: "Espresso", price: 1.20, dept: "bar" },
+        { id: "p2", cat: "Caffetteria", name: "Cappuccino", price: 1.60, dept: "bar" },
+        { id: "p3", cat: "Caffetteria", name: "Cornetto", price: 1.50, dept: "bar" },
+        { id: "p4", cat: "Caffetteria", name: "Tè caldo", price: 2.50, dept: "bar" },
+        { id: "p5", cat: "Bevande", name: "Acqua 50 cl", price: 1.50, dept: "bar" },
+        { id: "p6", cat: "Bevande", name: "Spritz Aperol", price: 4.50, dept: "bar" },
+        { id: "p7", cat: "Cucina", name: "Club sandwich", price: 9.50, dept: "cucina" },
+        { id: "p8", cat: "Cucina", name: "Tagliere", price: 12.00, dept: "cucina" },
+        { id: "p9", cat: "Cucina", name: "Toast Prosciutto e Formaggio", price: 5.00, dept: "cucina" }
+      ],
+      occupiedTables: {},
+      orders: []
+    };
+
+    let appState = loadLocalState();
+    let clientTable = 12;
+    let clientCart = {};
+    let clientOrderingAgain = false;
+    let gestoreUnlocked = false;
+    let selectedDetailTable = null;
+    let currentActiveTab = "cliente";
+    let summaryFilter = "all";
+
+
+    // =========================================================================
     // CONFIGURAZIONE FIREBASE
     // =========================================================================
     const firebaseConfig = {
@@ -1525,40 +1560,6 @@
       }
     }
     document.addEventListener("visibilitychange", reacquireWakeLock);
-
-    // =========================================================================
-    // STATO APPLICAZIONE
-    // =========================================================================
-    const DEFAULT_STATE = {
-      password: "1234",
-      staffPin: "1234",
-      maxTables: 20,
-      qrMode: "per_table",
-      venueName: "Caffè Museo",
-      logoDataUrl: "",
-      products: [
-        { id: "p1", cat: "Caffetteria", name: "Espresso", price: 1.20, dept: "bar" },
-        { id: "p2", cat: "Caffetteria", name: "Cappuccino", price: 1.60, dept: "bar" },
-        { id: "p3", cat: "Caffetteria", name: "Cornetto", price: 1.50, dept: "bar" },
-        { id: "p4", cat: "Caffetteria", name: "Tè caldo", price: 2.50, dept: "bar" },
-        { id: "p5", cat: "Bevande", name: "Acqua 50 cl", price: 1.50, dept: "bar" },
-        { id: "p6", cat: "Bevande", name: "Spritz Aperol", price: 4.50, dept: "bar" },
-        { id: "p7", cat: "Cucina", name: "Club sandwich", price: 9.50, dept: "cucina" },
-        { id: "p8", cat: "Cucina", name: "Tagliere", price: 12.00, dept: "cucina" },
-        { id: "p9", cat: "Cucina", name: "Toast Prosciutto e Formaggio", price: 5.00, dept: "cucina" }
-      ],
-      occupiedTables: {},
-      orders: []
-    };
-
-    let appState = loadLocalState();
-    let clientTable = 12;
-    let clientCart = {};
-    let clientOrderingAgain = false;
-    let gestoreUnlocked = false;
-    let selectedDetailTable = null;
-    let currentActiveTab = "cliente";
-    let summaryFilter = "all";
 
     let hasReceivedInitialCloudSync = false;
 
