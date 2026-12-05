@@ -1126,6 +1126,9 @@
       </button>
     </div>
 
+    <div id="clientNameRow" style="padding:12px 16px 0;">
+      <input type="text" id="clientNameInput" class="input-dark" maxlength="20" placeholder="Il tuo nome (obbligatorio)" autocomplete="given-name" />
+    </div>
     <div id="clientCatalogContainer"></div>
   </section>
 
@@ -2145,16 +2148,20 @@
       const confirmedBox = document.getElementById("clientConfirmedBox");
       const catalogContainer = document.getElementById("clientCatalogContainer");
       const bottomBar = document.getElementById("clientBottomBar");
+      const nameRow = document.getElementById("clientNameRow");
 
       if (isTableOccupied && !clientOrderingAgain) {
         confirmedBox.classList.add("visible");
         catalogContainer.style.display = "none";
+        nameRow.style.display = "none";
         bottomBar.classList.remove("visible");
         return;
       }
 
       confirmedBox.classList.remove("visible");
       catalogContainer.style.display = "block";
+      nameRow.style.display = "block";
+      document.getElementById("clientNameInput").placeholder = waiterOrderMode ? "Nome del cliente (facoltativo)" : "Il tuo nome (obbligatorio)";
       if (currentActiveTab === "cliente") {
         bottomBar.classList.add("visible");
       } else {
@@ -2251,6 +2258,15 @@
 
       if (items.length === 0 || isSendingOrder) return;
 
+      const nameInput = document.getElementById("clientNameInput");
+      const customerName = nameInput.value.trim().slice(0, 20);
+      if (!waiterOrderMode && !customerName) {
+        showToast("Scrivi il tuo nome per inviare l'ordine");
+        nameInput.scrollIntoView({ behavior: "smooth", block: "center" });
+        nameInput.focus();
+        return;
+      }
+
       const sig = items.map((i) => i.name + "x" + i.qty).sort().join("|") + "@" + clientTable;
       if (lastOrderSig && lastOrderSig.sig === sig && Date.now() - lastOrderSig.ts < 90000) {
         if (!confirm("Hai appena inviato lo stesso ordine. Vuoi inviarlo di nuovo?")) return;
@@ -2273,6 +2289,7 @@
         paid: false,
         paidTime: null,
         source: waiterOrderMode ? "cameriere" : "cliente",
+        customerName: customerName,
         takenBy: waiterOrderMode ? getWho("cameriere") : "",
         items: items
       };
@@ -2282,6 +2299,7 @@
       clientOrderingAgain = false;
       if (waiterOrderMode) {
         waiterOrderMode = false;
+        nameInput.value = "";
         switchTab("cameriere");
         showToast(`Ordine inviato al Tavolo ${newOrder.table}!`);
       }
@@ -2477,6 +2495,9 @@
         const idx = same.findIndex((o) => o.id === ord.id) + 1;
         out += ` • <strong style="color:var(--accent);">Ordine ${idx} di ${same.length}</strong>`;
       }
+      if (ord.customerName) {
+        out += ` • 🙋 <strong>${escHtml(ord.customerName)}</strong>`;
+      }
       if (ord.source === "cameriere") {
         out += ` • 👤 ${escHtml(ord.takenBy || "cameriere")}`;
       }
@@ -2489,6 +2510,7 @@
       clientCart = {};
       clientOrderingAgain = true;
       waiterOrderMode = true;
+      document.getElementById("clientNameInput").value = "";
       closeTableDetailModal();
       switchTab("cliente");
       window.scrollTo(0, 0);
@@ -2496,6 +2518,7 @@
 
     function cancelWaiterOrder() {
       waiterOrderMode = false;
+      document.getElementById("clientNameInput").value = "";
       clientCart = {};
       clientOrderingAgain = false;
       switchTab("cameriere");
@@ -2805,15 +2828,24 @@
       } else {
         let total = 0;
         let html = "";
-        unpaidTableOrders.forEach((ord) => {
+        const sortedOrders = unpaidTableOrders.slice().sort((a, b) => a.createdAt - b.createdAt);
+        sortedOrders.forEach((ord, idx) => {
+          let ordTotal = 0;
+          let rows = "";
           ord.items.forEach((i) => {
             const sub = i.qty * i.price;
-            total += sub;
-            html += `<div style="display:flex; justify-content:space-between; padding:4px 0; font-size:1.05rem;">
+            ordTotal += sub;
+            rows += `<div style="display:flex; justify-content:space-between; padding:4px 0; font-size:1.05rem;">
               <span>${i.qty}× ${i.name} (${i.dept})</span>
               <span>${sub.toFixed(2).replace(".", ",")} €</span>
             </div>`;
           });
+          total += ordTotal;
+          const who = ord.customerName ? ` • 🙋 ${escHtml(ord.customerName)}` : "";
+          html += `<div style="margin-top:${idx ? 14 : 0}px; padding:6px 0; font-weight:800; color:var(--accent); border-bottom:1px solid var(--card-border);">Ordine ${idx + 1} • ${ord.time}${who}</div>` + rows;
+          if (sortedOrders.length > 1) {
+            html += `<div style="display:flex; justify-content:space-between; padding:4px 0; font-weight:800;"><span>Totale ordine ${idx + 1}</span><span>${ordTotal.toFixed(2).replace(".", ",")} €</span></div>`;
+          }
         });
         html += `<div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--card-border); font-size:1.25rem; font-weight:900; display:flex; justify-content:space-between;">
           <span>Totale da incassare</span>
