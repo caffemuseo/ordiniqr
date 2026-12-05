@@ -1,0 +1,2187 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ordini Tavoli - Caffè Museo</title>
+  <!-- Libreria QRCode per generazione istantanea e stampa -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --card: #141923;
+      --card-border: #232b3a;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #fbbf24;
+      --btn-cream: #f5f5f0;
+      --btn-cream-text: #0b0e14;
+      --green: #10b981;
+      --green-dark: #064e3b;
+      --red: #ef4444;
+      --red-dark: #450a0a;
+      --blue: #38bdf8;
+      --orange: #fb923c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      padding-bottom: 105px;
+    }
+
+    /* BARRA NAVIGAZIONE SUPERIORE */
+    .top-nav {
+      position: sticky;
+      top: 0;
+      z-index: 200;
+      background: #090c11;
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 6px 8px;
+      gap: 4px;
+    }
+    .top-nav::-webkit-scrollbar { display: none; }
+
+    .nav-tab {
+      flex: 1;
+      min-width: 72px;
+      padding: 11px 8px;
+      background: transparent;
+      border: none;
+      border-radius: 10px;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+
+    .nav-tab.active {
+      background: var(--accent);
+      color: #0b0e14;
+    }
+
+    /* TASTO SCHERMO SEMPRE ACCESO (WAKE LOCK) */
+    .btn-wakelock {
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--card-border);
+      background: var(--card);
+      color: var(--text-muted);
+      font-size: 0.76rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-wakelock.active {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    /* SEZIONI PRINCIPALI */
+    .view-section {
+      display: none;
+      max-width: 650px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    .view-section.active {
+      display: block;
+    }
+
+    /* TITOLI CON BARRA GIALLA A SINISTRA (Viste Gestione/Staff) */
+    .section-heading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.35rem;
+      font-weight: 800;
+      margin: 22px 0 14px;
+      color: var(--text);
+    }
+    .section-heading::before {
+      content: "";
+      display: inline-block;
+      width: 5px;
+      height: 24px;
+      background-color: var(--accent);
+      border-radius: 3px;
+    }
+
+    /* BANNER CATEGORIA COLORATO NELLA PAGINA CLIENTE */
+    .client-cat-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 18px;
+      margin: 24px 0 12px;
+      border-radius: 14px;
+      font-size: 1.3rem;
+      font-weight: 900;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      border-left: 6px solid transparent;
+    }
+    .client-cat-banner.cat-theme-0 {
+      background: linear-gradient(90deg, rgba(251, 191, 36, 0.24), rgba(251, 191, 36, 0.08));
+      border-left-color: #fbbf24;
+      color: #fde68a;
+    }
+    .client-cat-banner.cat-theme-1 {
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.24), rgba(56, 189, 248, 0.08));
+      border-left-color: #38bdf8;
+      color: #bae6fd;
+    }
+    .client-cat-banner.cat-theme-2 {
+      background: linear-gradient(90deg, rgba(251, 146, 60, 0.24), rgba(251, 146, 60, 0.08));
+      border-left-color: #fb923c;
+      color: #fed7aa;
+    }
+    .client-cat-banner.cat-theme-3 {
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.24), rgba(16, 185, 129, 0.08));
+      border-left-color: #10b981;
+      color: #a7f3d0;
+    }
+    .client-cat-banner.cat-theme-4 {
+      background: linear-gradient(90deg, rgba(192, 132, 252, 0.24), rgba(192, 132, 252, 0.08));
+      border-left-color: #c084fc;
+      color: #e9d5ff;
+    }
+
+    /* =========================================================================
+       1. VISTA CLIENTE (CON LOGO AFFIANCATO AL NUMERO DEL TAVOLO)
+       ========================================================================= */
+    .client-table-hero {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      padding: 18px 0 12px;
+      cursor: pointer;
+    }
+    .client-logo-img {
+      max-height: 68px;
+      max-width: 110px;
+      object-fit: contain;
+      border-radius: 12px;
+      display: none;
+    }
+    .client-logo-img.has-logo {
+      display: block;
+    }
+    .client-table-text-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+    .client-table-hero .lbl {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .client-table-hero .num {
+      font-size: 4.2rem;
+      font-weight: 900;
+      line-height: 1;
+      color: var(--accent);
+    }
+
+    .client-confirmed-box {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 48px 16px 24px;
+    }
+    .client-confirmed-box.visible {
+      display: flex;
+    }
+    .confirmed-message {
+      font-size: 1.85rem;
+      font-weight: 900;
+      line-height: 1.35;
+      color: var(--text);
+      margin-bottom: 36px;
+    }
+    .btn-order-again {
+      width: 100%;
+      max-width: 380px;
+      padding: 18px 24px;
+      border-radius: 16px;
+      border: none;
+      background: var(--accent);
+      color: #0b0e14;
+      font-size: 1.2rem;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .product-row-card {
+      background: var(--card);
+      border: 1.5px solid var(--card-border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      transition: all 0.18s ease;
+    }
+    /* QUANDO IL CLIENTE SELEZIONA UN PRODOTTO: IL QUADRATO DIVENTA GIALLO */
+    .product-row-card.selected {
+      background: var(--accent);
+      border-color: #fde68a;
+      box-shadow: 0 6px 20px rgba(251, 191, 36, 0.28);
+    }
+
+    .prod-details .prod-title {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .product-row-card.selected .prod-title {
+      color: #0b0e14;
+      font-weight: 900;
+    }
+
+    .prod-details .prod-price {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    .product-row-card.selected .prod-price {
+      color: #1e293b;
+      font-weight: 800;
+    }
+
+    .stepper-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .btn-step-minus {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: transparent;
+      border: 1.5px solid #2d3648;
+      color: var(--text-muted);
+      font-size: 1.5rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .product-row-card.selected .btn-step-minus {
+      background: rgba(11, 14, 20, 0.12);
+      border-color: #0b0e14;
+      color: #0b0e14;
+      font-weight: 900;
+    }
+
+    .step-count {
+      font-size: 1.35rem;
+      font-weight: 900;
+      min-width: 24px;
+      text-align: center;
+      color: var(--text);
+    }
+    .product-row-card.selected .step-count {
+      color: #0b0e14;
+    }
+
+    .btn-step-plus {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: var(--btn-cream);
+      border: none;
+      color: var(--btn-cream-text);
+      font-size: 1.5rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .product-row-card.selected .btn-step-plus {
+      background: #0b0e14;
+      color: var(--accent);
+    }
+
+    .client-bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 150;
+      background: #0b0e14;
+      border-top: 1px solid var(--card-border);
+      padding: 12px 18px;
+      display: none;
+    }
+    .client-bottom-bar.visible {
+      display: block;
+    }
+    .client-bottom-inner {
+      max-width: 650px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    .total-box .tot-lbl {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .total-box .tot-val {
+      font-size: 1.55rem;
+      font-weight: 900;
+      color: var(--text);
+    }
+
+    .btn-send-order {
+      flex: 1;
+      max-width: 240px;
+      padding: 16px 20px;
+      border-radius: 14px;
+      border: none;
+      background: #5c491d;
+      color: #1c1917;
+      font-size: 1.15rem;
+      font-weight: 800;
+      cursor: not-allowed;
+      transition: all 0.2s;
+    }
+    .btn-send-order.ready {
+      background: var(--accent);
+      color: #0b0e14;
+      cursor: pointer;
+    }
+
+    /* =========================================================================
+       2. VISTA GESTORE (LOGO + GENERATORE QR + TAVOLI + PRODOTTI)
+       ========================================================================= */
+    .page-big-title {
+      font-size: 2rem;
+      font-weight: 900;
+      margin: 4px 0 16px;
+    }
+
+    .table-counter-row {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      margin: 12px 0;
+    }
+    .big-num-display {
+      font-size: 2.6rem;
+      font-weight: 900;
+      min-width: 56px;
+      text-align: center;
+    }
+    .helper-text {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      margin-bottom: 18px;
+    }
+
+    .qr-mode-card {
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 12px;
+      border: 1.5px solid var(--card-border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .qr-mode-card.selected {
+      background: var(--btn-cream);
+      color: var(--btn-cream-text);
+      border-color: var(--btn-cream);
+    }
+    .qr-mode-card h3 {
+      font-size: 1.15rem;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+    .qr-mode-card p {
+      font-size: 0.92rem;
+      opacity: 0.85;
+    }
+
+    .admin-box {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .logo-upload-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .logo-preview-box {
+      width: 72px;
+      height: 72px;
+      border-radius: 14px;
+      border: 1.5px dashed var(--card-border);
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+    .logo-preview-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .qr-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .qr-print-card {
+      background: #ffffff;
+      color: #0b0e14;
+      border-radius: 14px;
+      padding: 14px 10px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      border: 2px solid #e2e8f0;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .qr-print-header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .qr-print-logo {
+      max-height: 30px;
+      max-width: 55px;
+      object-fit: contain;
+    }
+    .qr-print-title {
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: #0b0e14;
+    }
+    .qr-canvas-holder {
+      padding: 6px;
+      background: #ffffff;
+      border-radius: 8px;
+    }
+    .qr-print-sub {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #475569;
+      margin-top: 6px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .form-full {
+      grid-column: 1 / -1;
+    }
+    .input-dark {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+    }
+    .btn-primary-full {
+      width: 100%;
+      padding: 14px;
+      border-radius: 12px;
+      border: none;
+      background: var(--accent);
+      color: #0b0e14;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .admin-prod-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--card-border);
+      gap: 8px;
+    }
+    .admin-prod-item:last-child { border-bottom: none; }
+
+    .badge-dept {
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 6px;
+      text-transform: uppercase;
+    }
+    .badge-bar { background: rgba(56, 189, 248, 0.2); color: var(--blue); }
+    .badge-cucina { background: rgba(251, 146, 60, 0.2); color: var(--orange); }
+
+    .btn-del {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--red);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* =========================================================================
+       3. VISTE CUCINA, BAR, CAMERIERE E RIEPILOGO
+       ========================================================================= */
+    .dept-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .btn-sound-test {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .orders-feed {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .ticket-card {
+      background: var(--card);
+      border: 1.5px solid var(--card-border);
+      border-top: 6px solid var(--accent);
+      border-radius: 18px;
+      padding: 18px;
+      transition: all 0.25s ease;
+    }
+
+    .ticket-card.is-ready {
+      background: var(--red-dark);
+      border-color: var(--red);
+      border-top-color: var(--red);
+      box-shadow: 0 0 24px rgba(239, 68, 68, 0.35);
+    }
+
+    .ticket-card.is-paid {
+      background: var(--green-dark);
+      border-color: var(--green);
+      border-top-color: var(--green);
+    }
+
+    .ticket-card.is-unpaid {
+      background: var(--red-dark);
+      border-color: var(--red);
+      border-top-color: var(--red);
+    }
+
+    .ticket-top-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .ticket-table-line {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .ticket-big-num {
+      font-size: 3rem;
+      font-weight: 900;
+      line-height: 1;
+      color: var(--text);
+    }
+    .ticket-meta {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .ticket-card.is-ready .ticket-meta,
+    .ticket-card.is-unpaid .ticket-meta {
+      color: #fca5a5;
+    }
+    .ticket-card.is-paid .ticket-meta {
+      color: #a7f3d0;
+    }
+
+    .ready-pill-alert {
+      background: var(--red);
+      color: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 900;
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      animation: pulseBadge 1.5s infinite;
+    }
+
+    .paid-pill-badge {
+      background: var(--green);
+      color: #0b0e14;
+      font-size: 0.8rem;
+      font-weight: 900;
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+
+    .unpaid-pill-badge {
+      background: var(--red);
+      color: #ffffff;
+      font-size: 0.8rem;
+      font-weight: 900;
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+
+    @keyframes pulseBadge {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+
+    .ticket-prod-block {
+      margin-bottom: 16px;
+    }
+    .ticket-prod-title {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .progress-squares-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .prog-square {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      border: 2px solid #334155;
+      background: rgba(15, 23, 42, 0.5);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 1.1rem;
+      color: transparent;
+    }
+    .prog-square.done {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0b0e14;
+    }
+    .ticket-card.is-ready .prog-square.done {
+      background: var(--red);
+      border-color: #fca5a5;
+      color: #ffffff;
+    }
+
+    .btn-ticket-action {
+      margin-top: 8px;
+      width: 100%;
+      padding: 16px;
+      border-radius: 14px;
+      border: none;
+      background: var(--accent);
+      color: #0b0e14;
+      font-weight: 900;
+      font-size: 1.15rem;
+      cursor: pointer;
+    }
+    .ticket-card.is-ready .btn-ticket-action {
+      background: var(--red);
+      color: #ffffff;
+    }
+
+    .btn-waiter-delivered {
+      margin-top: 12px;
+      width: 100%;
+      padding: 16px;
+      border-radius: 14px;
+      border: none;
+      background: var(--green);
+      color: #0b0e14;
+      font-weight: 900;
+      font-size: 1.15rem;
+      cursor: pointer;
+    }
+
+    .waiter-tables-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .w-table-box {
+      padding: 12px 4px;
+      border-radius: 10px;
+      text-align: center;
+      font-weight: 900;
+      font-size: 1.15rem;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .w-table-box.libero {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: var(--green);
+    }
+    .w-table-box.occupato {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: var(--red);
+      color: #fca5a5;
+    }
+    .w-table-sub {
+      display: block;
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    .summary-kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .kpi-card.red-border { border-color: var(--red); }
+    .kpi-card.green-border { border-color: var(--green); }
+    .kpi-label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .kpi-value {
+      font-size: 1.55rem;
+      font-weight: 900;
+      margin-top: 4px;
+    }
+
+    .filter-pills {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .filter-pill {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--card-border);
+      background: var(--card);
+      color: var(--text-muted);
+      font-weight: 800;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .filter-pill.active {
+      background: var(--accent);
+      color: #0b0e14;
+      border-color: var(--accent);
+    }
+
+    /* MODALI */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      z-index: 300;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-box {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 22px;
+      width: 100%;
+      max-width: 440px;
+      max-height: 85vh;
+      overflow-y: auto;
+    }
+
+    .toast {
+      position: fixed;
+      top: 65px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--green);
+      color: #0b0e14;
+      font-weight: 800;
+      padding: 12px 22px;
+      border-radius: 12px;
+      z-index: 400;
+      display: none;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.6);
+      text-align: center;
+    }
+
+    /* STILE DEDICATO ALLA STAMPA DEI QR CODE */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        padding: 0 !important;
+      }
+      .top-nav,
+      .no-print,
+      #view-cliente,
+      #view-cucina,
+      #view-bar,
+      #view-cameriere,
+      #view-riepilogo,
+      .client-bottom-bar {
+        display: none !important;
+      }
+      #view-gestore {
+        display: block !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+      }
+      .qr-cards-grid {
+        grid-template-columns: repeat(3, 1fr) !important;
+        gap: 14px !important;
+      }
+      .qr-print-card {
+        border: 2px solid #000000 !important;
+        padding: 16px 10px !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- BARRA DI NAVIGAZIONE + TASTO SCHERMO SEMPRE ACCESO -->
+  <nav class="top-nav" id="topNav">
+    <button class="nav-tab" data-tab="gestore" onclick="requestGestoreTab()">Inizio</button>
+    <button class="nav-tab active" data-tab="cliente" onclick="switchTab('cliente')">Cliente</button>
+    <button class="nav-tab" data-tab="cucina" onclick="switchTab('cucina')">Cucina</button>
+    <button class="nav-tab" data-tab="bar" onclick="switchTab('bar')">Bar</button>
+    <button class="nav-tab" data-tab="cameriere" onclick="switchTab('cameriere')">Cameriere</button>
+    <button class="nav-tab" data-tab="riepilogo" onclick="switchTab('riepilogo')">Riepilogo</button>
+    <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
+      ☀️ Schermo ON
+    </button>
+  </nav>
+
+  <!-- =======================================================================
+       1. PAGINA CLIENTE (Logo affiancato al numero del tavolo)
+       ======================================================================= -->
+  <section id="view-cliente" class="view-section active">
+    <div class="client-table-hero" onclick="openClientTableSelector()" title="Tocca per cambiare tavolo (se consentito)">
+      <img id="clientLogoImg" class="client-logo-img" alt="Logo locale" />
+      <div class="client-table-text-wrap">
+        <span class="lbl">Tavolo</span>
+        <span class="num" id="clientTableNum">12</span>
+      </div>
+    </div>
+
+    <div class="client-confirmed-box" id="clientConfirmedBox">
+      <div class="confirmed-message">
+        Ordine ricevuto!<br>
+        Lo portiamo al tavolo <span id="confirmedTableNum">12</span>.
+      </div>
+      <button class="btn-order-again" onclick="startAnotherOrder()">
+        Ordina ancora
+      </button>
+    </div>
+
+    <div id="clientCatalogContainer"></div>
+  </section>
+
+  <!-- BARRA FISSA IN BASSO PER IL CLIENTE -->
+  <div class="client-bottom-bar visible" id="clientBottomBar">
+    <div class="client-bottom-inner">
+      <div class="total-box">
+        <div class="tot-lbl">Totale</div>
+        <div class="tot-val" id="clientTotalText">0,00 €</div>
+      </div>
+      <button class="btn-send-order" id="btnSendOrder" onclick="submitClientOrder()" disabled>
+        Invia ordine
+      </button>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       2. PAGINA GESTORE
+       ======================================================================= -->
+  <section id="view-gestore" class="view-section">
+    <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
+      <h1 class="page-big-title">Gestore</h1>
+      <button class="btn-del" onclick="logoutGestore()">Blocca</button>
+    </div>
+
+    <!-- AGGIUNGI LOGO -->
+    <div class="section-heading no-print">Logo del locale (visibile accanto al tavolo)</div>
+    <div class="admin-box no-print">
+      <div class="logo-upload-row">
+        <div class="logo-preview-box" id="gestoreLogoPreview">Nessun logo</div>
+        <div style="flex:1; min-width:190px;">
+          <input type="file" id="logoFileInput" accept="image/*" style="display:none;" onchange="handleLogoUpload(event)" />
+          <button class="btn-primary-full" style="margin-bottom:8px;" onclick="document.getElementById('logoFileInput').click()">
+            📷 Aggiungi / Cambia Logo
+          </button>
+          <button class="btn-del" id="btnRemoveLogo" style="width:100%; display:none;" onclick="removeLogo()">
+            Rimuovi Logo
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- NUMERO DI TAVOLI -->
+    <div class="section-heading no-print">Numero di tavoli</div>
+    <div class="table-counter-row no-print">
+      <button class="btn-step-minus" onclick="changeMaxTables(-1)">−</button>
+      <span class="big-num-display" id="gestoreMaxTables">20</span>
+      <button class="btn-step-plus" onclick="changeMaxTables(1)">+</button>
+    </div>
+    <p class="helper-text no-print">Solo il gestore cambia il numero dei tavoli (fino a 50).</p>
+
+    <!-- MODALITÀ QR -->
+    <div class="section-heading no-print">Come entra il cliente</div>
+    <div class="qr-mode-card selected no-print" id="modePerTable" onclick="setQrMode('per_table')">
+      <h3>Un QR per ogni tavolo</h3>
+      <p>Il numero è già nel QR: nessun errore possibile.</p>
+    </div>
+    <div class="qr-mode-card no-print" id="modeSingleQr" onclick="setQrMode('single_qr')">
+      <h3>Un solo QR, il cliente scrive il numero</h3>
+      <p>Più semplice da stampare, ma si può sbagliare tavolo.</p>
+    </div>
+
+    <!-- GENERATORE QR CODE DA STAMPARE -->
+    <div class="section-heading no-print">Stampa QR Code dei tavoli</div>
+    <div class="admin-box">
+      <div class="no-print">
+        <label style="font-size:0.85rem; color:var(--text-muted); font-weight:700; display:block; margin-bottom:6px;">
+          Indirizzo sito pubblicato (si aggiorna da solo quando lo pubblichi su GitHub Pages):
+        </label>
+        <input type="text" id="publishedSiteUrlInput" class="input-dark" style="margin-bottom:10px;" oninput="renderQrCodesGrid()" />
+        <button class="btn-primary-full" style="background:var(--green);" onclick="window.print()">
+          🖨️ Stampa tutti i QR Code (o Salva PDF)
+        </button>
+      </div>
+      <div class="qr-cards-grid" id="qrCodesGrid"></div>
+    </div>
+
+    <!-- PRODOTTI -->
+    <div class="section-heading no-print">Categorie e prodotti</div>
+    <div class="admin-box no-print">
+      <div class="form-grid">
+        <input type="text" id="newProdCat" class="input-dark" placeholder="Categoria (es. Caffetteria)" list="catSuggestions" />
+        <datalist id="catSuggestions">
+          <option value="Caffetteria">
+          <option value="Bevande">
+          <option value="Aperitivi">
+          <option value="Cucina">
+        </datalist>
+        <select id="newProdDept" class="input-dark">
+          <option value="bar">Reparto: BAR</option>
+          <option value="cucina">Reparto: CUCINA</option>
+        </select>
+        <input type="text" id="newProdName" class="input-dark form-full" placeholder="Nome prodotto (es. Espresso)" />
+        <input type="number" step="0.10" id="newProdPrice" class="input-dark form-full" placeholder="Prezzo € (es. 1.20)" />
+      </div>
+      <button class="btn-primary-full" onclick="addNewProduct()">+ Aggiungi Prodotto</button>
+    </div>
+
+    <div class="admin-box no-print" id="gestoreProductsList"></div>
+
+    <!-- PASSWORD GESTORE -->
+    <div class="section-heading no-print">Password Gestore</div>
+    <div class="admin-box no-print">
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="newGestorePwd" class="input-dark" placeholder="Nuova password (default: 1234)" />
+        <button class="btn-primary-full" style="width:auto; padding:0 18px;" onclick="updateGestorePassword()">Salva</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       3. PAGINA CUCINA
+       ======================================================================= -->
+  <section id="view-cucina" class="view-section">
+    <div class="dept-header-row">
+      <h1 class="page-big-title" style="margin:0;">Cucina</h1>
+      <button class="btn-sound-test" onclick="playAlertSound('pronto')">🔔 Prova Audio</button>
+    </div>
+    <div class="orders-feed" id="cucinaOrdersList"></div>
+  </section>
+
+  <!-- =======================================================================
+       4. PAGINA BAR
+       ======================================================================= -->
+  <section id="view-bar" class="view-section">
+    <div class="dept-header-row">
+      <h1 class="page-big-title" style="margin:0;">Bar</h1>
+      <button class="btn-sound-test" onclick="playAlertSound('pronto')">🔔 Prova Audio</button>
+    </div>
+    <div class="orders-feed" id="barOrdersList"></div>
+  </section>
+
+  <!-- =======================================================================
+       5. PAGINA CAMERIERE
+       ======================================================================= -->
+  <section id="view-cameriere" class="view-section">
+    <div class="dept-header-row">
+      <h1 class="page-big-title" style="margin:0;">Cameriere</h1>
+      <button class="btn-sound-test" onclick="playAlertSound('pronto')">🔔 Prova Audio</button>
+    </div>
+
+    <div class="section-heading">Stato Tavoli (Tocca per conto / libera)</div>
+    <div class="waiter-tables-grid" id="waiterTablesGrid"></div>
+
+    <div class="section-heading">Ordini da consegnare al tavolo</div>
+    <div class="orders-feed" id="cameriereOrdersList"></div>
+  </section>
+
+  <!-- =======================================================================
+       6. PAGINA RIEPILOGO ORDINI (Rossi = Da Pagare | Verdi = Pagati)
+       ======================================================================= -->
+  <section id="view-riepilogo" class="view-section">
+    <div class="dept-header-row">
+      <h1 class="page-big-title" style="margin:0;">Riepilogo Ordini</h1>
+      <button class="btn-del" onclick="clearPaidHistory()">Pulisci Pagati</button>
+    </div>
+
+    <div class="summary-kpi-grid">
+      <div class="kpi-card red-border">
+        <div class="kpi-label">Da Pagare (Rossi)</div>
+        <div class="kpi-value" style="color:var(--red);" id="kpiUnpaidTotal">0,00 €</div>
+      </div>
+      <div class="kpi-card green-border">
+        <div class="kpi-label">Pagati (Verdi)</div>
+        <div class="kpi-value" style="color:var(--green);" id="kpiPaidTotal">0,00 €</div>
+      </div>
+    </div>
+
+    <div class="filter-pills">
+      <button class="filter-pill active" id="filt-all" onclick="setSummaryFilter('all')">Tutti</button>
+      <button class="filter-pill" id="filt-unpaid" onclick="setSummaryFilter('unpaid')">🔴 Da Pagare</button>
+      <button class="filter-pill" id="filt-paid" onclick="setSummaryFilter('paid')">🟢 Pagati</button>
+    </div>
+
+    <div class="orders-feed" id="riepilogoOrdersList"></div>
+  </section>
+
+  <!-- =======================================================================
+       MODALI
+       ======================================================================= -->
+  <div class="modal-backdrop" id="pwdModal">
+    <div class="modal-box">
+      <h2 style="margin-bottom:8px;">Accesso Gestore</h2>
+      <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:14px;">
+        Inserisci la password per modificare tavoli, logo e prodotti (default: <strong>1234</strong>).
+      </p>
+      <input type="password" id="pwdInput" class="input-dark" placeholder="Password..." style="margin-bottom:12px;" />
+      <div style="display:flex; gap:10px;">
+        <button class="btn-step-minus" style="flex:1; width:auto;" onclick="closePwdModal()">Annulla</button>
+        <button class="btn-primary-full" style="flex:1;" onclick="verifyGestorePwd()">Entra</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="tableDetailModal">
+    <div class="modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h2 id="detailModalTitle">Tavolo 12</h2>
+        <button class="btn-step-minus" style="width:38px; height:38px;" onclick="closeTableDetailModal()">✕</button>
+      </div>
+      <div id="detailModalBody" style="margin-bottom:16px;"></div>
+      <button class="btn-primary-full" style="background:var(--green);" id="btnFreeTable" onclick="freeCurrentDetailTable()">
+        Incassa (Segna Pagato) e Libera Tavolo
+      </button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="clientTableModal">
+    <div class="modal-box">
+      <h2 style="margin-bottom:6px;">Che tavolo sei?</h2>
+      <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:14px;">Tocca il numero del tuo tavolo:</p>
+      <div class="waiter-tables-grid" id="clientPickGrid"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastBox">Ordine inviato!</div>
+
+  <!-- FIREBASE SDK -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+  <script>
+    // =========================================================================
+    // CONFIGURAZIONE FIREBASE
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyAqSR5Gt3-CgoECG8s3zM-_QE_43Xy4ycg",
+      authDomain: "ordiniqr-4a217.firebaseapp.com",
+      databaseURL: "https://ordiniqr-4a217-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "ordiniqr-4a217",
+      storageBucket: "ordiniqr-4a217.firebasestorage.app",
+      messagingSenderId: "40225881624",
+      appId: "1:40225881624:web:5d7cd2330d567be7cd8d6d"
+    };
+
+    const useFirebase = firebaseConfig.apiKey !== "INSERISCI_LA_TUA_API_KEY";
+    let db = null;
+    if (useFirebase) {
+      firebase.initializeApp(firebaseConfig);
+      db = firebase.database();
+    }
+
+    // =========================================================================
+    // AUDIO NOTIFICA
+    // =========================================================================
+    let audioCtx = null;
+    function playAlertSound(type = "pronto") {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        const now = audioCtx.currentTime;
+
+        if (type === "pronto") {
+          [0, 0.22].forEach((offset, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(idx === 0 ? 880 : 1174.66, now + offset);
+            gain.gain.setValueAtTime(0.35, now + offset);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.35);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + offset);
+            osc.stop(now + offset + 0.36);
+          });
+        } else {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(660, now);
+          gain.gain.setValueAtTime(0.25, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.31);
+        }
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // TASTO SCHERMO SEMPRE ACCESO (WAKE LOCK)
+    // =========================================================================
+    let wakeLockSentinel = null;
+    let wakeLockEnabled = false;
+
+    async function toggleWakeLock() {
+      const btn = document.getElementById("btnWakeLock");
+      if (!wakeLockEnabled) {
+        try {
+          if ("wakeLock" in navigator) {
+            wakeLockSentinel = await navigator.wakeLock.request("screen");
+            wakeLockSentinel.addEventListener("release", () => {
+              if (wakeLockEnabled) reacquireWakeLock();
+            });
+          }
+          wakeLockEnabled = true;
+          btn.classList.add("active");
+          btn.textContent = "☀️ Sempre ON";
+          showToast("Schermo sempre acceso attivo!");
+        } catch (err) {
+          wakeLockEnabled = true;
+          btn.classList.add("active");
+          btn.textContent = "☀️ Sempre ON";
+          showToast("Modalità schermo attivo inserita.");
+        }
+      } else {
+        wakeLockEnabled = false;
+        if (wakeLockSentinel) {
+          try { await wakeLockSentinel.release(); } catch (e) {}
+          wakeLockSentinel = null;
+        }
+        btn.classList.remove("active");
+        btn.textContent = "☀️ Schermo ON";
+        showToast("Blocco schermo disattivato.");
+      }
+    }
+
+    async function reacquireWakeLock() {
+      if (wakeLockEnabled && "wakeLock" in navigator && document.visibilityState === "visible") {
+        try {
+          wakeLockSentinel = await navigator.wakeLock.request("screen");
+        } catch (e) {}
+      }
+    }
+    document.addEventListener("visibilitychange", reacquireWakeLock);
+
+    // =========================================================================
+    // STATO APPLICAZIONE
+    // =========================================================================
+    const DEFAULT_STATE = {
+      password: "1234",
+      maxTables: 20,
+      qrMode: "per_table",
+      logoDataUrl: "",
+      products: [
+        { id: "p1", cat: "Caffetteria", name: "Espresso", price: 1.20, dept: "bar" },
+        { id: "p2", cat: "Caffetteria", name: "Cappuccino", price: 1.60, dept: "bar" },
+        { id: "p3", cat: "Caffetteria", name: "Cornetto", price: 1.50, dept: "bar" },
+        { id: "p4", cat: "Caffetteria", name: "Tè caldo", price: 2.50, dept: "bar" },
+        { id: "p5", cat: "Bevande", name: "Acqua 50 cl", price: 1.50, dept: "bar" },
+        { id: "p6", cat: "Bevande", name: "Spritz Aperol", price: 4.50, dept: "bar" },
+        { id: "p7", cat: "Cucina", name: "Club sandwich", price: 9.50, dept: "cucina" },
+        { id: "p8", cat: "Cucina", name: "Tagliere", price: 12.00, dept: "cucina" },
+        { id: "p9", cat: "Cucina", name: "Toast Prosciutto e Formaggio", price: 5.00, dept: "cucina" }
+      ],
+      occupiedTables: {},
+      orders: []
+    };
+
+    let appState = loadLocalState();
+    let clientTable = 12;
+    let clientCart = {};
+    let clientOrderingAgain = false;
+    let gestoreUnlocked = false;
+    let selectedDetailTable = null;
+    let currentActiveTab = "cliente";
+    let summaryFilter = "all";
+
+    function loadLocalState() {
+      try {
+        const saved = localStorage.getItem("caffe_museo_qr_v5");
+        if (saved) return { ...DEFAULT_STATE, ...JSON.parse(saved) };
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      localStorage.setItem("caffe_museo_qr_v5", JSON.stringify(appState));
+      if (useFirebase && db) {
+        db.ref("app_state_v5").set(appState);
+      }
+      renderAllViews();
+    }
+
+    if (useFirebase && db) {
+      db.ref("app_state_v5").on("value", (snap) => {
+        if (snap.exists()) {
+          const incoming = { ...DEFAULT_STATE, ...snap.val() };
+          if (!incoming.products) incoming.products = [];
+          if (!incoming.orders) incoming.orders = [];
+          if (!incoming.occupiedTables) incoming.occupiedTables = {};
+
+          const oldReadyCount = appState.orders.filter(
+            (o) => o.statusCucina === "pronto" || o.statusBar === "pronto"
+          ).length;
+          const newReadyCount = incoming.orders.filter(
+            (o) => o.statusCucina === "pronto" || o.statusBar === "pronto"
+          ).length;
+
+          if (newReadyCount > oldReadyCount && ["cucina", "bar", "cameriere"].includes(currentActiveTab)) {
+            playAlertSound("pronto");
+          } else if (incoming.orders.length > appState.orders.length && ["cucina", "bar", "cameriere"].includes(currentActiveTab)) {
+            playAlertSound("nuovo");
+          }
+
+          appState = incoming;
+          renderAllViews();
+        }
+      });
+    }
+
+    // =========================================================================
+    // INIZIALIZZAZIONE
+    // =========================================================================
+    function initApp() {
+      const urlInput = document.getElementById("publishedSiteUrlInput");
+      const currentLoc = window.location.href.split("?")[0];
+      if (currentLoc.startsWith("http")) {
+        urlInput.value = currentLoc;
+      } else {
+        urlInput.value = "https://caffemuseo.github.io/ordini/";
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const tParam = parseInt(params.get("tavolo"), 10);
+      const vParam = params.get("vista");
+
+      if (tParam && tParam >= 1 && tParam <= 50) {
+        clientTable = tParam;
+        document.getElementById("topNav").style.display = "none";
+        switchTab("cliente");
+      } else if (vParam && ["cliente", "cucina", "bar", "cameriere", "riepilogo"].includes(vParam)) {
+        switchTab(vParam);
+      } else {
+        if (appState.qrMode === "single_qr") {
+          openClientTableSelector();
+        }
+      }
+      renderAllViews();
+    }
+
+    function switchTab(tabName) {
+      currentActiveTab = tabName;
+      document.querySelectorAll(".nav-tab").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === tabName);
+      });
+      document.querySelectorAll(".view-section").forEach((s) => {
+        s.classList.toggle("active", s.id === `view-${tabName}`);
+      });
+      renderAllViews();
+    }
+
+    // =========================================================================
+    // GESTIONE LOGO
+    // =========================================================================
+    function handleLogoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement("canvas");
+          const maxDim = 220;
+          let w = img.width;
+          let h = img.height;
+          if (w > h && w > maxDim) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else if (h >= w && h > maxDim) {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+
+          appState.logoDataUrl = canvas.toDataURL("image/png", 0.9);
+          saveState();
+          showToast("Logo aggiornato!");
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removeLogo() {
+      appState.logoDataUrl = "";
+      saveState();
+      showToast("Logo rimosso.");
+    }
+
+    // =========================================================================
+    // GENERATORE GRIGLIA QR CODE STAMPABILI
+    // =========================================================================
+    function renderQrCodesGrid() {
+      const grid = document.getElementById("qrCodesGrid");
+      if (!grid) return;
+
+      let baseUrl = document.getElementById("publishedSiteUrlInput").value.trim();
+      if (!baseUrl) baseUrl = "https://caffemuseo.github.io/ordini/";
+      baseUrl = baseUrl.split("?")[0];
+
+      grid.innerHTML = "";
+
+      if (appState.qrMode === "single_qr") {
+        const card = document.createElement("div");
+        card.className = "qr-print-card";
+        card.style.gridColumn = "1 / -1";
+        card.innerHTML = `
+          <div class="qr-print-header">
+            ${appState.logoDataUrl ? `<img src="${appState.logoDataUrl}" class="qr-print-logo" />` : ""}
+            <span class="qr-print-title">Ordina al Tavolo</span>
+          </div>
+          <div class="qr-canvas-holder" id="qr-single"></div>
+          <div class="qr-print-sub">Inquadra e seleziona il tuo numero di tavolo</div>
+        `;
+        grid.appendChild(card);
+
+        if (typeof QRCode !== "undefined") {
+          new QRCode(document.getElementById("qr-single"), {
+            text: baseUrl,
+            width: 170,
+            height: 170,
+            colorDark: "#000000",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        }
+        return;
+      }
+
+      for (let t = 1; t <= appState.maxTables; t++) {
+        const fullUrl = `${baseUrl}?tavolo=${t}`;
+        const card = document.createElement("div");
+        card.className = "qr-print-card";
+        card.innerHTML = `
+          <div class="qr-print-header">
+            ${appState.logoDataUrl ? `<img src="${appState.logoDataUrl}" class="qr-print-logo" />` : ""}
+            <span class="qr-print-title">Tavolo ${t}</span>
+          </div>
+          <div class="qr-canvas-holder" id="qr-table-${t}"></div>
+          <div class="qr-print-sub">Inquadra per ordinare</div>
+        `;
+        grid.appendChild(card);
+
+        if (typeof QRCode !== "undefined") {
+          new QRCode(document.getElementById(`qr-table-${t}`), {
+            text: fullUrl,
+            width: 135,
+            height: 135,
+            colorDark: "#000000",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        }
+      }
+    }
+
+    // =========================================================================
+    // 1. LOGICA CLIENTE (Categorie con sfondo colorato + Card gialla su selezione)
+    // =========================================================================
+    function renderClientView() {
+      document.getElementById("clientTableNum").textContent = clientTable;
+      document.getElementById("confirmedTableNum").textContent = clientTable;
+
+      const logoImg = document.getElementById("clientLogoImg");
+      if (appState.logoDataUrl) {
+        logoImg.src = appState.logoDataUrl;
+        logoImg.classList.add("has-logo");
+      } else {
+        logoImg.removeAttribute("src");
+        logoImg.classList.remove("has-logo");
+      }
+
+      const isTableOccupied = Boolean(appState.occupiedTables[String(clientTable)]);
+      const confirmedBox = document.getElementById("clientConfirmedBox");
+      const catalogContainer = document.getElementById("clientCatalogContainer");
+      const bottomBar = document.getElementById("clientBottomBar");
+
+      if (isTableOccupied && !clientOrderingAgain) {
+        confirmedBox.classList.add("visible");
+        catalogContainer.style.display = "none";
+        bottomBar.classList.remove("visible");
+        return;
+      }
+
+      confirmedBox.classList.remove("visible");
+      catalogContainer.style.display = "block";
+      if (currentActiveTab === "cliente") {
+        bottomBar.classList.add("visible");
+      } else {
+        bottomBar.classList.remove("visible");
+      }
+
+      catalogContainer.innerHTML = "";
+      const categories = [...new Set(appState.products.map((p) => p.cat))];
+
+      categories.forEach((cat, catIndex) => {
+        const themeIdx = catIndex % 5;
+        const banner = document.createElement("div");
+        banner.className = `client-cat-banner cat-theme-${themeIdx}`;
+        banner.innerHTML = `<span>${cat}</span>`;
+        catalogContainer.appendChild(banner);
+
+        appState.products
+          .filter((p) => p.cat === cat)
+          .forEach((prod) => {
+            const qty = clientCart[prod.id] || 0;
+            const card = document.createElement("div");
+            card.className = `product-row-card ${qty > 0 ? "selected" : ""}`;
+            card.innerHTML = `
+              <div class="prod-details">
+                <div class="prod-title">${prod.name}</div>
+                <div class="prod-price">${prod.price.toFixed(2).replace(".", ",")} €</div>
+              </div>
+              <div class="stepper-group">
+                <button class="btn-step-minus" onclick="updateClientQty('${prod.id}', -1)">−</button>
+                <span class="step-count">${qty}</span>
+                <button class="btn-step-plus" onclick="updateClientQty('${prod.id}', 1)">+</button>
+              </div>
+            `;
+            catalogContainer.appendChild(card);
+          });
+      });
+
+      updateClientBottomBar();
+    }
+
+    function startAnotherOrder() {
+      clientOrderingAgain = true;
+      renderClientView();
+    }
+
+    function updateClientQty(prodId, delta) {
+      const current = clientCart[prodId] || 0;
+      const next = Math.max(0, current + delta);
+      if (next === 0) {
+        delete clientCart[prodId];
+      } else {
+        clientCart[prodId] = next;
+      }
+      renderClientView();
+    }
+
+    function updateClientBottomBar() {
+      let total = 0;
+      let count = 0;
+      Object.entries(clientCart).forEach(([id, qty]) => {
+        const prod = appState.products.find((p) => p.id === id);
+        if (prod) {
+          total += prod.price * qty;
+          count += qty;
+        }
+      });
+
+      document.getElementById("clientTotalText").textContent = `${total.toFixed(2).replace(".", ",")} €`;
+      const btn = document.getElementById("btnSendOrder");
+      if (count > 0) {
+        btn.disabled = false;
+        btn.classList.add("ready");
+      } else {
+        btn.disabled = true;
+        btn.classList.remove("ready");
+      }
+    }
+
+    function submitClientOrder() {
+      const items = [];
+      Object.entries(clientCart).forEach(([id, qty]) => {
+        const prod = appState.products.find((p) => p.id === id);
+        if (prod && qty > 0) {
+          items.push({
+            id: "item_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+            name: prod.name,
+            qty: qty,
+            doneQty: 0,
+            price: prod.price,
+            dept: prod.dept
+          });
+        }
+      });
+
+      if (items.length === 0) return;
+
+      const hasBar = items.some((i) => i.dept === "bar");
+      const hasCucina = items.some((i) => i.dept === "cucina");
+
+      const newOrder = {
+        id: "ord_" + Date.now(),
+        table: clientTable,
+        time: new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }),
+        statusBar: hasBar ? "attesa" : "none",
+        statusCucina: hasCucina ? "attesa" : "none",
+        deliveredByWaiter: false,
+        paid: false,
+        paidTime: null,
+        items: items
+      };
+
+      appState.orders.push(newOrder);
+      appState.occupiedTables[String(clientTable)] = true;
+      clientCart = {};
+      clientOrderingAgain = false;
+      saveState();
+    }
+
+    function openClientTableSelector() {
+      const grid = document.getElementById("clientPickGrid");
+      grid.innerHTML = "";
+      for (let i = 1; i <= appState.maxTables; i++) {
+        const isOcc = Boolean(appState.occupiedTables[String(i)]);
+        const btn = document.createElement("div");
+        btn.className = `w-table-box ${isOcc ? "occupato" : "libero"}`;
+        btn.innerHTML = `${i}<span class="w-table-sub">${isOcc ? "Occupato" : "Libero"}</span>`;
+        btn.onclick = () => {
+          clientTable = i;
+          clientOrderingAgain = false;
+          document.getElementById("clientTableModal").classList.remove("open");
+          renderClientView();
+        };
+        grid.appendChild(btn);
+      }
+      document.getElementById("clientTableModal").classList.add("open");
+    }
+
+    // =========================================================================
+    // 2. LOGICA GESTORE
+    // =========================================================================
+    function requestGestoreTab() {
+      if (gestoreUnlocked) {
+        switchTab("gestore");
+      } else {
+        document.getElementById("pwdInput").value = "";
+        document.getElementById("pwdModal").classList.add("open");
+      }
+    }
+
+    function closePwdModal() {
+      document.getElementById("pwdModal").classList.remove("open");
+    }
+
+    function verifyGestorePwd() {
+      const val = document.getElementById("pwdInput").value;
+      if (val === appState.password) {
+        gestoreUnlocked = true;
+        closePwdModal();
+        switchTab("gestore");
+      } else {
+        alert("Password errata.");
+      }
+    }
+
+    function logoutGestore() {
+      gestoreUnlocked = false;
+      switchTab("cliente");
+    }
+
+    function changeMaxTables(delta) {
+      appState.maxTables = Math.min(50, Math.max(1, appState.maxTables + delta));
+      saveState();
+    }
+
+    function setQrMode(mode) {
+      appState.qrMode = mode;
+      saveState();
+    }
+
+    function addNewProduct() {
+      const cat = document.getElementById("newProdCat").value.trim() || "Altro";
+      const dept = document.getElementById("newProdDept").value;
+      const name = document.getElementById("newProdName").value.trim();
+      const price = parseFloat(document.getElementById("newProdPrice").value);
+
+      if (!name || isNaN(price) || price <= 0) {
+        alert("Inserisci nome prodotto e prezzo valido.");
+        return;
+      }
+
+      appState.products.push({
+        id: "p_" + Date.now(),
+        cat,
+        name,
+        price,
+        dept
+      });
+
+      document.getElementById("newProdName").value = "";
+      document.getElementById("newProdPrice").value = "";
+      saveState();
+      showToast("Prodotto aggiunto!");
+    }
+
+    function deleteProduct(prodId) {
+      appState.products = appState.products.filter((p) => p.id !== prodId);
+      saveState();
+    }
+
+    function updateGestorePassword() {
+      const np = document.getElementById("newGestorePwd").value.trim();
+      if (np.length < 3) {
+        alert("La password deve avere almeno 3 caratteri.");
+        return;
+      }
+      appState.password = np;
+      document.getElementById("newGestorePwd").value = "";
+      saveState();
+      showToast("Password aggiornata!");
+    }
+
+    function renderGestoreView() {
+      document.getElementById("gestoreMaxTables").textContent = appState.maxTables;
+      document.getElementById("modePerTable").classList.toggle("selected", appState.qrMode === "per_table");
+      document.getElementById("modeSingleQr").classList.toggle("selected", appState.qrMode === "single_qr");
+
+      const previewBox = document.getElementById("gestoreLogoPreview");
+      const btnRemove = document.getElementById("btnRemoveLogo");
+      if (appState.logoDataUrl) {
+        previewBox.innerHTML = `<img src="${appState.logoDataUrl}" alt="Logo" />`;
+        btnRemove.style.display = "block";
+      } else {
+        previewBox.textContent = "Nessun logo";
+        btnRemove.style.display = "none";
+      }
+
+      renderQrCodesGrid();
+
+      const list = document.getElementById("gestoreProductsList");
+      list.innerHTML = "";
+      appState.products.forEach((p) => {
+        const row = document.createElement("div");
+        row.className = "admin-prod-item";
+        row.innerHTML = `
+          <div>
+            <div style="font-weight:800;">${p.name} • ${p.price.toFixed(2).replace(".", ",")} €</div>
+            <div style="font-size:0.8rem; color:var(--text-muted);">
+              ${p.cat} <span class="badge-dept ${p.dept === "cucina" ? "badge-cucina" : "badge-bar"}">${p.dept}</span>
+            </div>
+          </div>
+          <button class="btn-del" onclick="deleteProduct('${p.id}')">Elimina</button>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    // =========================================================================
+    // 3. CUCINA E BAR
+    // =========================================================================
+    function toggleItemSquare(orderId, itemIdx, squareNumber) {
+      const ord = appState.orders.find((o) => o.id === orderId);
+      if (!ord || !ord.items[itemIdx]) return;
+
+      const item = ord.items[itemIdx];
+      if (item.doneQty === squareNumber) {
+        item.doneQty = squareNumber - 1;
+      } else {
+        item.doneQty = squareNumber;
+      }
+
+      const dept = item.dept;
+      const deptItems = ord.items.filter((i) => i.dept === dept);
+      const allDone = deptItems.every((i) => (i.doneQty || 0) >= i.qty);
+
+      if (allDone) {
+        if (dept === "cucina" && ord.statusCucina !== "pronto") {
+          ord.statusCucina = "pronto";
+          playAlertSound("pronto");
+        }
+        if (dept === "bar" && ord.statusBar !== "pronto") {
+          ord.statusBar = "pronto";
+          playAlertSound("pronto");
+        }
+      } else {
+        if (dept === "cucina" && ord.statusCucina === "pronto") ord.statusCucina = "attesa";
+        if (dept === "bar" && ord.statusBar === "pronto") ord.statusBar = "attesa";
+      }
+
+      saveState();
+    }
+
+    function markDeptReadyOrDelivered(orderId, dept) {
+      const ord = appState.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+
+      const currentStatus = dept === "cucina" ? ord.statusCucina : ord.statusBar;
+
+      if (currentStatus === "attesa") {
+        ord.items.forEach((i) => {
+          if (i.dept === dept) i.doneQty = i.qty;
+        });
+        if (dept === "cucina") ord.statusCucina = "pronto";
+        if (dept === "bar") ord.statusBar = "pronto";
+        playAlertSound("pronto");
+      } else if (currentStatus === "pronto") {
+        if (dept === "cucina") ord.statusCucina = "consegnato";
+        if (dept === "bar") ord.statusBar = "consegnato";
+        showToast(`Tavolo ${ord.table} (${dept}) ritirato!`);
+      }
+
+      saveState();
+    }
+
+    function buildDeptTicketsHTML(dept) {
+      const statusKey = dept === "cucina" ? "statusCucina" : "statusBar";
+      const relevant = appState.orders.filter(
+        (o) => o[statusKey] === "attesa" || o[statusKey] === "pronto"
+      );
+
+      if (relevant.length === 0) {
+        return `<p style="color:var(--text-muted);">Nessun ordine ${dept} in corso.</p>`;
+      }
+
+      return relevant
+        .map((ord) => {
+          const isReady = ord[statusKey] === "pronto";
+          let productsHTML = "";
+
+          ord.items.forEach((item, idx) => {
+            if (item.dept !== dept) return;
+            const doneCount = item.doneQty || 0;
+            let squaresHTML = "";
+            for (let s = 1; s <= item.qty; s++) {
+              const isDone = s <= doneCount;
+              squaresHTML += `<button class="prog-square ${isDone ? "done" : ""}" onclick="toggleItemSquare('${ord.id}', ${idx}, ${s})">✓</button>`;
+            }
+
+            productsHTML += `
+              <div class="ticket-prod-block">
+                <div class="ticket-prod-title">${item.qty}× ${item.name}</div>
+                <div class="progress-squares-row">${squaresHTML}</div>
+              </div>
+            `;
+          });
+
+          return `
+            <div class="ticket-card ${isReady ? "is-ready" : ""}">
+              <div class="ticket-top-row">
+                <div class="ticket-table-line">
+                  <span class="ticket-big-num">${ord.table}</span>
+                  <span class="ticket-meta">tavolo • ${ord.time}</span>
+                </div>
+                ${isReady ? `<span class="ready-pill-alert">🔔 PRONTO!</span>` : ""}
+              </div>
+              ${productsHTML}
+              <button class="btn-ticket-action" onclick="markDeptReadyOrDelivered('${ord.id}', '${dept}')">
+                ${isReady ? "Consegnato / Chiudi avviso" : "Pronto"}
+              </button>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function renderCucinaView() {
+      document.getElementById("cucinaOrdersList").innerHTML = buildDeptTicketsHTML("cucina");
+    }
+
+    function renderBarView() {
+      document.getElementById("barOrdersList").innerHTML = buildDeptTicketsHTML("bar");
+    }
+
+    // =========================================================================
+    // 4. VISTA CAMERIERE
+    // =========================================================================
+    function markOrderDeliveredByWaiter(orderId) {
+      const ord = appState.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+      ord.deliveredByWaiter = true;
+      if (ord.statusBar !== "none") ord.statusBar = "consegnato";
+      if (ord.statusCucina !== "none") ord.statusCucina = "consegnato";
+      saveState();
+      showToast(`Ordine Tavolo ${ord.table} consegnato!`);
+    }
+
+    function renderCameriereView() {
+      const grid = document.getElementById("waiterTablesGrid");
+      grid.innerHTML = "";
+      for (let i = 1; i <= appState.maxTables; i++) {
+        const isOcc = Boolean(appState.occupiedTables[String(i)]);
+        const box = document.createElement("div");
+        box.className = `w-table-box ${isOcc ? "occupato" : "libero"}`;
+        box.innerHTML = `${i}<span class="w-table-sub">${isOcc ? "Occupato" : "Libero"}</span>`;
+        box.onclick = () => openTableDetail(i);
+        grid.appendChild(box);
+      }
+
+      const list = document.getElementById("cameriereOrdersList");
+      const toDeliverOrders = appState.orders.filter((o) => !o.deliveredByWaiter);
+
+      if (toDeliverOrders.length === 0) {
+        list.innerHTML = `<p style="color:var(--text-muted);">Nessun ordine da consegnare al momento.</p>`;
+        return;
+      }
+
+      list.innerHTML = toDeliverOrders
+        .slice()
+        .reverse()
+        .map((ord) => {
+          const isAnyReady = ord.statusCucina === "pronto" || ord.statusBar === "pronto";
+          return `
+            <div class="ticket-card ${isAnyReady ? "is-ready" : ""}">
+              <div class="ticket-top-row">
+                <div class="ticket-table-line">
+                  <span class="ticket-big-num">${ord.table}</span>
+                  <span class="ticket-meta">tavolo • ${ord.time}</span>
+                </div>
+                ${isAnyReady ? `<span class="ready-pill-alert">🔔 DA RITIRARE!</span>` : ""}
+              </div>
+              ${ord.items
+                .map((i) => {
+                  const doneCount = i.doneQty || 0;
+                  const deptStatus = i.dept === "cucina" ? ord.statusCucina : ord.statusBar;
+                  return `
+                    <div class="ticket-prod-title" style="font-size:1.1rem; margin-bottom:6px;">
+                      <span><strong>${i.qty}×</strong> ${i.name} (${doneCount}/${i.qty})</span>
+                      <span class="badge-dept ${i.dept === "cucina" ? "badge-cucina" : "badge-bar"}">
+                        ${i.dept} • ${deptStatus}
+                      </span>
+                    </div>
+                  `;
+                })
+                .join("")}
+              <button class="btn-waiter-delivered" onclick="markOrderDeliveredByWaiter('${ord.id}')">
+                ✓ Ordine consegnato
+              </button>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function openTableDetail(tableNum) {
+      selectedDetailTable = tableNum;
+      const isOcc = Boolean(appState.occupiedTables[String(tableNum)]);
+      document.getElementById("detailModalTitle").textContent = `Tavolo ${tableNum} (${isOcc ? "Occupato" : "Libero"})`;
+
+      const unpaidTableOrders = appState.orders.filter((o) => o.table === tableNum && !o.paid);
+      const body = document.getElementById("detailModalBody");
+      const btnFree = document.getElementById("btnFreeTable");
+
+      if (!isOcc && unpaidTableOrders.length === 0) {
+        body.innerHTML = `<p style="color:var(--text-muted);">Questo tavolo è attualmente libero.</p>`;
+        btnFree.style.display = "none";
+      } else {
+        let total = 0;
+        let html = "";
+        unpaidTableOrders.forEach((ord) => {
+          ord.items.forEach((i) => {
+            const sub = i.qty * i.price;
+            total += sub;
+            html += `<div style="display:flex; justify-content:space-between; padding:4px 0; font-size:1.05rem;">
+              <span>${i.qty}× ${i.name} (${i.dept})</span>
+              <span>${sub.toFixed(2).replace(".", ",")} €</span>
+            </div>`;
+          });
+        });
+        html += `<div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--card-border); font-size:1.25rem; font-weight:900; display:flex; justify-content:space-between;">
+          <span>Totale da incassare</span>
+          <span style="color:var(--accent);">${total.toFixed(2).replace(".", ",")} €</span>
+        </div>`;
+        body.innerHTML = html;
+        btnFree.style.display = "block";
+      }
+
+      document.getElementById("tableDetailModal").classList.add("open");
+    }
+
+    function closeTableDetailModal() {
+      document.getElementById("tableDetailModal").classList.remove("open");
+    }
+
+    function freeCurrentDetailTable() {
+      if (!selectedDetailTable) return;
+      const nowTime = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+
+      appState.orders.forEach((o) => {
+        if (o.table === selectedDetailTable && !o.paid) {
+          o.paid = true;
+          o.paidTime = nowTime;
+          o.deliveredByWaiter = true;
+        }
+      });
+
+      delete appState.occupiedTables[String(selectedDetailTable)];
+      if (clientTable === selectedDetailTable) {
+        clientOrderingAgain = false;
+      }
+      saveState();
+      closeTableDetailModal();
+      showToast(`Tavolo ${selectedDetailTable} incassato e liberato!`);
+    }
+
+    // =========================================================================
+    // 5. PAGINA RIEPILOGO ORDINI
+    // =========================================================================
+    function setSummaryFilter(filter) {
+      summaryFilter = filter;
+      document.getElementById("filt-all").classList.toggle("active", filter === "all");
+      document.getElementById("filt-unpaid").classList.toggle("active", filter === "unpaid");
+      document.getElementById("filt-paid").classList.toggle("active", filter === "paid");
+      renderRiepilogoView();
+    }
+
+    function toggleOrderPaidStatus(orderId) {
+      const ord = appState.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+      ord.paid = !ord.paid;
+      ord.paidTime = ord.paid
+        ? new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })
+        : null;
+
+      const stillUnpaidOnTable = appState.orders.some((o) => o.table === ord.table && !o.paid);
+      if (!stillUnpaidOnTable) {
+        delete appState.occupiedTables[String(ord.table)];
+      } else {
+        appState.occupiedTables[String(ord.table)] = true;
+      }
+
+      saveState();
+      showToast(ord.paid ? `Tavolo ${ord.table} segnato PAGATO!` : `Tavolo ${ord.table} rimesso DA PAGARE`);
+    }
+
+    function clearPaidHistory() {
+      if (!confirm("Vuoi rimuovere dall'elenco tutti gli ordini già pagati (verdi)?")) return;
+      appState.orders = appState.orders.filter((o) => !o.paid);
+      saveState();
+      showToast("Storico pagati pulito.");
+    }
+
+    function renderRiepilogoView() {
+      let unpaidTotal = 0;
+      let paidTotal = 0;
+
+      appState.orders.forEach((ord) => {
+        const ordSum = ord.items.reduce((s, i) => s + i.qty * i.price, 0);
+        if (ord.paid) paidTotal += ordSum;
+        else unpaidTotal += ordSum;
+      });
+
+      document.getElementById("kpiUnpaidTotal").textContent = `${unpaidTotal.toFixed(2).replace(".", ",")} €`;
+      document.getElementById("kpiPaidTotal").textContent = `${paidTotal.toFixed(2).replace(".", ",")} €`;
+
+      const list = document.getElementById("riepilogoOrdersList");
+      let filtered = appState.orders.slice().reverse();
+
+      if (summaryFilter === "unpaid") {
+        filtered = filtered.filter((o) => !o.paid);
+      } else if (summaryFilter === "paid") {
+        filtered = filtered.filter((o) => o.paid);
+      }
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<p style="color:var(--text-muted);">Nessun ordine presente in questa vista.</p>`;
+        return;
+      }
+
+      list.innerHTML = filtered
+        .map((ord) => {
+          const isPaid = Boolean(ord.paid);
+          const ordSum = ord.items.reduce((s, i) => s + i.qty * i.price, 0);
+
+          return `
+            <div class="ticket-card ${isPaid ? "is-paid" : "is-unpaid"}">
+              <div class="ticket-top-row">
+                <div class="ticket-table-line">
+                  <span class="ticket-big-num">${ord.table}</span>
+                  <span class="ticket-meta">tavolo • ore ${ord.time}</span>
+                </div>
+                ${
+                  isPaid
+                    ? `<span class="paid-pill-badge">✓ PAGATO ${ord.paidTime ? "• " + ord.paidTime : ""}</span>`
+                    : `<span class="unpaid-pill-badge">DA PAGARE</span>`
+                }
+              </div>
+
+              ${ord.items
+                .map(
+                  (i) => `
+                  <div style="display:flex; justify-content:space-between; font-size:1.05rem; padding:4px 0;">
+                    <span><strong>${i.qty}×</strong> ${i.name}</span>
+                    <span>${(i.qty * i.price).toFixed(2).replace(".", ",")} €</span>
+                  </div>
+                `
+                )
+                .join("")}
+
+              <div style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.15); display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-size:1.25rem; font-weight:900;">Totale: ${ordSum.toFixed(2).replace(".", ",")} €</span>
+                <button
+                  onclick="toggleOrderPaidStatus('${ord.id}')"
+                  style="padding:10px 16px; border-radius:10px; border:none; font-weight:900; cursor:pointer; background:${isPaid ? "rgba(255,255,255,0.2)" : "var(--green)"}; color:${isPaid ? "#fff" : "#0b0e14"};"
+                >
+                  ${isPaid ? "Segna Da Pagare" : "Incassa / Segna Pagato"}
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function renderAllViews() {
+      renderClientView();
+      renderGestoreView();
+      renderCucinaView();
+      renderBarView();
+      renderCameriereView();
+      renderRiepilogoView();
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toastBox");
+      t.textContent = msg;
+      t.style.display = "block";
+      setTimeout(() => { t.style.display = "none"; }, 3000);
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
