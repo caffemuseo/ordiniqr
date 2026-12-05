@@ -1395,23 +1395,36 @@
     const useFirebase = firebaseConfig.apiKey !== "INSERISCI_LA_TUA_API_KEY";
     let db = null;
     let isDbOnline = false;
+    let dbPermissionError = false;
 
-    function updateDbConnectionLed(connected) {
-      isDbOnline = Boolean(connected);
+    function updateDbConnectionLed(connected, customLabel = null) {
+      isDbOnline = Boolean(connected) && !dbPermissionError;
       const staffLed = document.getElementById("staffDbLed");
       const staffTxt = document.getElementById("staffDbLedText");
       const clientLed = document.getElementById("clientDbLed");
       const clientTxt = document.getElementById("clientDbLedText");
 
+      const label = customLabel || (dbPermissionError ? "Bloccato (Regole DB)" : (isDbOnline ? "Online" : "Offline"));
+
       if (staffLed && staffTxt) {
         staffLed.classList.toggle("online", isDbOnline);
         staffLed.classList.toggle("offline", !isDbOnline);
-        staffTxt.textContent = isDbOnline ? "Online" : "Offline";
+        staffTxt.textContent = label;
       }
       if (clientLed && clientTxt) {
         clientLed.classList.toggle("online", isDbOnline);
         clientLed.classList.toggle("offline", !isDbOnline);
-        clientTxt.textContent = isDbOnline ? "Online" : "Offline";
+        clientTxt.textContent = label;
+      }
+    }
+
+    function handleFirebaseError(err) {
+      if (!err) return;
+      console.error("Errore Firebase:", err);
+      if (String(err.code || err.message).toUpperCase().includes("PERMISSION_DENIED")) {
+        dbPermissionError = true;
+        updateDbConnectionLed(false, "Errore Permessi DB");
+        alert("⚠️ ATTENZIONE FIREBASE: Le regole del database stanno bloccando la sincronizzazione tra telefono e PC! Vai su Firebase Console > Realtime Database > Regole e imposta .read: true e .write: true.");
       }
     }
 
@@ -1547,48 +1560,127 @@
     let currentActiveTab = "cliente";
     let summaryFilter = "all";
 
+    let hasReceivedInitialCloudSync = false;
+
     function loadLocalState() {
       try {
-        const saved = localStorage.getItem("caffe_museo_qr_v5");
+        const saved = localStorage.getItem("caffe_museo_qr_v6");
         if (saved) return { ...DEFAULT_STATE, ...JSON.parse(saved) };
       } catch (e) {}
       return JSON.parse(JSON.stringify(DEFAULT_STATE));
     }
 
-    function saveState() {
-      localStorage.setItem("caffe_museo_qr_v5", JSON.stringify(appState));
+    function saveLocalCache() {
+      try {
+        localStorage.setItem("caffe_museo_qr_v6", JSON.stringify(appState));
+      } catch (e) {}
+    }
+
+    // Salva solo le impostazioni/menu (Admin) senza toccare gli ordini in corso
+    function saveSettingsToCloud() {
+      saveLocalCache();
       if (useFirebase && db) {
-        db.ref("app_state_v5").set(appState);
+        const settingsPayload = {
+          password: appState.password,
+          staffPin: appState.staffPin,
+          maxTables: appState.maxTables,
+          qrMode: appState.qrMode,
+          venueName: appState.venueName,
+          logoDataUrl: appState.logoDataUrl,
+          products: appState.products
+        };
+        db.ref("caffemuseo_live/settings").set(settingsPayload, handleFirebaseError);
       }
       renderAllViews();
     }
 
-    if (useFirebase && db) {
-      db.ref("app_state_v5").on("value", (snap) => {
-        if (snap.exists()) {
-          const incoming = { ...DEFAULT_STATE, ...snap.val() };
-          if (!incoming.products) incoming.products = [];
-          if (!incoming.orders) incoming.orders = [];
-          if (!incoming.occupiedTables) incoming.occupiedTables = {};
+    // Salva/aggiorna un singolo ordine in tempo reale senza sovrascrivere gli altri
+    function syncSingleOrderToCloud(orderObj) {
+      saveLocalCache();
+      if (useFirebase && db && orderObj && orderObj.id) {
+        db.ref(`caffemuseo_live/orders/${orderObj.id}`).set(orderObj, handleFirebaseError);
+      }
+      renderAllViews();
+    }
 
+    // Aggiorna stato occupato/libero di un singolo tavolo
+    function syncTableOccupancyToCloud(tableNum, isOccupied) {
+      if (isOccupied) {
+        appState.occupiedTables[String(tableNum)] = true;
+      } else {
+        delete appState.occupiedTables[String(tableNum)];
+      }
+      saveLocalCache();
+      if (useFirebase && db) {
+        if (isOccupied) {
+          db.ref(`caffemuseo_live/occupiedTables/${tableNum}`).set(true, handleFirebaseError);
+        } else {
+          db.ref(`caffemuseo_live/occupiedTables/${tableNum}`).remove(handleFirebaseError);
+        }
+      }
+      renderAllViews();
+    }
+
+    // Compatibilità generale
+    function saveState() {
+      saveSettingsToCloud();
+    }
+
+    if (useFirebase && db) {
+      // 1. Ascolto impostazioni & menu in tempo reale
+      db.ref("caffemuseo_live/settings").on("value", (snap) => {
+        if (snap.exists()) {
+          const s = snap.val();
+          appState.password = s.password || DEFAULT_STATE.password;
+          appState.staffPin = s.staffPin || DEFAULT_STATE.staffPin;
+          appState.maxTables = s.maxTables || DEFAULT_STATE.maxTables;
+          appState.qrMode = s.qrMode || DEFAULT_STATE.qrMode;
+          appState.venueName = s.venueName !== undefined ? s.venueName : DEFAULT_STATE.venueName;
+          appState.logoDataUrl = s.logoDataUrl || "";
+          if (Array.isArray(s.products)) {
+            appState.products = s.products;
+          }
+          saveLocalCache();
+          checkStaffPinGate();
+          renderAllViews();
+        } else if (!isClientQrSession) {
+          // Prima inizializzazione del cloud dal dispositivo dello staff
+          saveSettingsToCloud();
+        }
+      }, handleFirebaseError);
+
+      // 2. Ascolto ORDINI in tempo reale (su tutti i dispositivi contemporaneamente)
+      db.ref("caffemuseo_live/orders").on("value", (snap) => {
+        const val = snap.val() || {};
+        const incomingOrders = Object.values(val).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+        if (hasReceivedInitialCloudSync) {
           const oldReadyCount = appState.orders.filter(
             (o) => o.statusCucina === "pronto" || o.statusBar === "pronto"
           ).length;
-          const newReadyCount = incoming.orders.filter(
+          const newReadyCount = incomingOrders.filter(
             (o) => o.statusCucina === "pronto" || o.statusBar === "pronto"
           ).length;
 
           if (newReadyCount > oldReadyCount && ["cucina", "bar", "cameriere"].includes(currentActiveTab)) {
             playAlertSound("pronto");
-          } else if (incoming.orders.length > appState.orders.length && ["cucina", "bar", "cameriere"].includes(currentActiveTab)) {
+          } else if (incomingOrders.length > appState.orders.length && ["cucina", "bar", "cameriere"].includes(currentActiveTab)) {
             playAlertSound("nuovo");
           }
-
-          appState = incoming;
-          checkStaffPinGate();
-          renderAllViews();
         }
-      });
+
+        appState.orders = incomingOrders;
+        hasReceivedInitialCloudSync = true;
+        saveLocalCache();
+        renderAllViews();
+      }, handleFirebaseError);
+
+      // 3. Ascolto STATO TAVOLI in tempo reale
+      db.ref("caffemuseo_live/occupiedTables").on("value", (snap) => {
+        appState.occupiedTables = snap.val() || {};
+        saveLocalCache();
+        renderAllViews();
+      }, handleFirebaseError);
     }
 
     // =========================================================================
@@ -1982,8 +2074,10 @@
       const hasBar = items.some((i) => i.dept === "bar");
       const hasCucina = items.some((i) => i.dept === "cucina");
 
+      const nowTs = Date.now();
       const newOrder = {
-        id: "ord_" + Date.now(),
+        id: "ord_" + nowTs + "_" + Math.random().toString(36).slice(2, 6),
+        createdAt: nowTs,
         table: clientTable,
         time: new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }),
         statusBar: hasBar ? "attesa" : "none",
@@ -1995,10 +2089,10 @@
       };
 
       appState.orders.push(newOrder);
-      appState.occupiedTables[String(clientTable)] = true;
       clientCart = {};
       clientOrderingAgain = false;
-      saveState();
+      syncSingleOrderToCloud(newOrder);
+      syncTableOccupancyToCloud(clientTable, true);
     }
 
     function openClientTableSelector() {
@@ -2175,7 +2269,7 @@
         if (dept === "bar" && ord.statusBar === "pronto") ord.statusBar = "attesa";
       }
 
-      saveState();
+      syncSingleOrderToCloud(ord);
     }
 
     function markDeptReadyOrDelivered(orderId, dept) {
@@ -2197,7 +2291,7 @@
         showToast(`Tavolo ${ord.table} (${dept}) ritirato!`);
       }
 
-      saveState();
+      syncSingleOrderToCloud(ord);
     }
 
     function buildDeptTicketsHTML(dept) {
@@ -2268,7 +2362,7 @@
       ord.deliveredByWaiter = true;
       if (ord.statusBar !== "none") ord.statusBar = "consegnato";
       if (ord.statusCucina !== "none") ord.statusCucina = "consegnato";
-      saveState();
+      syncSingleOrderToCloud(ord);
       showToast(`Ordine Tavolo ${ord.table} consegnato!`);
     }
 
@@ -2378,14 +2472,14 @@
           o.paid = true;
           o.paidTime = nowTime;
           o.deliveredByWaiter = true;
+          syncSingleOrderToCloud(o);
         }
       });
 
-      delete appState.occupiedTables[String(selectedDetailTable)];
       if (clientTable === selectedDetailTable) {
         clientOrderingAgain = false;
       }
-      saveState();
+      syncTableOccupancyToCloud(selectedDetailTable, false);
       closeTableDetailModal();
       showToast(`Tavolo ${selectedDetailTable} incassato e liberato!`);
     }
@@ -2409,21 +2503,21 @@
         ? new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })
         : null;
 
+      syncSingleOrderToCloud(ord);
       const stillUnpaidOnTable = appState.orders.some((o) => o.table === ord.table && !o.paid);
-      if (!stillUnpaidOnTable) {
-        delete appState.occupiedTables[String(ord.table)];
-      } else {
-        appState.occupiedTables[String(ord.table)] = true;
-      }
-
-      saveState();
+      syncTableOccupancyToCloud(ord.table, stillUnpaidOnTable);
       showToast(ord.paid ? `Tavolo ${ord.table} segnato PAGATO!` : `Tavolo ${ord.table} rimesso DA PAGARE`);
     }
 
     function clearPaidHistory() {
       if (!confirm("Vuoi rimuovere dall'elenco tutti gli ordini già pagati (verdi)?")) return;
+      const paidIds = appState.orders.filter((o) => o.paid).map((o) => o.id);
       appState.orders = appState.orders.filter((o) => !o.paid);
-      saveState();
+      saveLocalCache();
+      if (useFirebase && db) {
+        paidIds.forEach((id) => db.ref(`caffemuseo_live/orders/${id}`).remove(handleFirebaseError));
+      }
+      renderAllViews();
       showToast("Storico pagati pulito.");
     }
 
