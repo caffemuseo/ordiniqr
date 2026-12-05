@@ -1069,6 +1069,8 @@
         padding: 16px 10px !important;
       }
     }
+  .who-row { margin: 0 0 14px; }
+    .who-row select { max-width: 380px; }
   </style>
 </head>
 <body>
@@ -1201,13 +1203,10 @@
     <div class="section-heading no-print">Categorie e prodotti</div>
     <div class="admin-box no-print">
       <div class="form-grid">
-        <input type="text" id="newProdCat" class="input-dark" placeholder="Categoria (es. Caffetteria)" list="catSuggestions" />
-        <datalist id="catSuggestions">
-          <option value="Caffetteria">
-          <option value="Bevande">
-          <option value="Aperitivi">
-          <option value="Cucina">
-        </datalist>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <select id="newProdCatSel" class="input-dark" onchange="onCatSelChange()"></select>
+          <input type="text" id="newProdCat" class="input-dark" placeholder="Nome nuova categoria" style="display:none;" />
+        </div>
         <select id="newProdDept" class="input-dark">
           <option value="bar">Reparto: BAR</option>
           <option value="cucina">Reparto: CUCINA</option>
@@ -1219,6 +1218,9 @@
     </div>
 
     <div class="admin-box no-print" id="gestoreProductsList"></div>
+
+    <div class="section-heading no-print">Personale (nomi)</div>
+    <div class="admin-box no-print" id="staffNamesBox"></div>
 
     <div class="section-heading no-print">PIN Accesso Staff (Cucina, Bar, Cameriere)</div>
     <div class="admin-box no-print">
@@ -1246,6 +1248,7 @@
       <h1 class="page-big-title" style="margin:0;">Cucina</h1>
       <button class="btn-sound-test" onclick="playAlertSound('pronto')">🔔 Prova Audio</button>
     </div>
+    <div class="who-row"><select id="whoSel_cucina" class="input-dark" onchange="setWho('cucina', this.value)"></select></div>
     <div class="orders-feed" id="cucinaOrdersList"></div>
   </section>
 
@@ -1255,6 +1258,7 @@
       <h1 class="page-big-title" style="margin:0;">Bar</h1>
       <button class="btn-sound-test" onclick="playAlertSound('pronto')">🔔 Prova Audio</button>
     </div>
+    <div class="who-row"><select id="whoSel_bar" class="input-dark" onchange="setWho('bar', this.value)"></select></div>
     <div class="orders-feed" id="barOrdersList"></div>
   </section>
 
@@ -1264,6 +1268,8 @@
       <h1 class="page-big-title" style="margin:0;">Cameriere</h1>
       <button class="btn-sound-test" onclick="playAlertSound('pronto')">🔔 Prova Audio</button>
     </div>
+
+    <div class="who-row"><select id="whoSel_cameriere" class="input-dark" onchange="setWho('cameriere', this.value)"></select></div>
 
     <div class="section-heading">Stato Tavoli (Tocca per conto / libera)</div>
     <div class="waiter-tables-grid" id="waiterTablesGrid"></div>
@@ -1393,6 +1399,7 @@
         { id: "p8", cat: "Cucina", name: "Tagliere", price: 12.00, dept: "cucina" },
         { id: "p9", cat: "Cucina", name: "Toast Prosciutto e Formaggio", price: 5.00, dept: "cucina" }
       ],
+      staffNames: { camerieri: [], cucina: [], bar: [] },
       occupiedTables: {},
       orders: []
     };
@@ -1519,6 +1526,9 @@
         appState.logoDataUrl = s.logoDataUrl || "";
         if (Array.isArray(s.products)) {
           appState.products = s.products;
+        }
+        if (s.staffNames && typeof s.staffNames === "object") {
+          appState.staffNames = { camerieri: normNames(s.staffNames.camerieri), cucina: normNames(s.staffNames.cucina), bar: normNames(s.staffNames.bar) };
         }
       }
 
@@ -1687,7 +1697,8 @@
           qrMode: appState.qrMode,
           venueName: appState.venueName,
           logoDataUrl: appState.logoDataUrl,
-          products: appState.products
+          products: appState.products,
+          staffNames: { camerieri: getStaffNames("camerieri"), cucina: getStaffNames("cucina"), bar: getStaffNames("bar") }
         };
         db.ref("caffemuseo_live/settings").set(settingsPayload, handleFirebaseError);
       }
@@ -2311,13 +2322,135 @@
       saveState();
     }
 
+    let pendingCat = null;
+
+    function escHtml(v) {
+      return String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    // ---- Categorie a tendina ----
+    function onCatSelChange() {
+      const sel = document.getElementById("newProdCatSel");
+      const inp = document.getElementById("newProdCat");
+      if (sel && inp) inp.style.display = sel.value === "__new__" ? "block" : "none";
+    }
+
+    function renderCatSelect() {
+      const sel = document.getElementById("newProdCatSel");
+      if (!sel) return;
+      const cats = [];
+      appState.products.forEach((p) => {
+        if (p.cat && !cats.includes(p.cat)) cats.push(p.cat);
+      });
+      const sig = cats.join("|");
+      if (sel.dataset.sig === sig && !pendingCat) return;
+      const cur = pendingCat || sel.value;
+      sel.innerHTML = cats.map((c) => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join("") + `<option value="__new__">➕ Nuova categoria…</option>`;
+      sel.dataset.sig = sig;
+      if (cur && Array.from(sel.options).some((o) => o.value === cur)) sel.value = cur;
+      pendingCat = null;
+      onCatSelChange();
+    }
+
+    // ---- Nomi del personale ----
+    function normNames(v) {
+      if (Array.isArray(v)) return v.filter(Boolean).map(String);
+      if (v && typeof v === "object") return Object.values(v).filter(Boolean).map(String);
+      return [];
+    }
+
+    function getStaffNames(role) {
+      return normNames((appState.staffNames || {})[role]);
+    }
+
+    function setStaffNames(role, list) {
+      appState.staffNames = {
+        camerieri: getStaffNames("camerieri"),
+        cucina: getStaffNames("cucina"),
+        bar: getStaffNames("bar")
+      };
+      appState.staffNames[role] = list;
+      saveState();
+    }
+
+    function addStaffName(role) {
+      const inp = document.getElementById("staffNameInput_" + role);
+      const name = inp.value.trim().slice(0, 30);
+      if (!name) return;
+      const list = getStaffNames(role);
+      if (list.some((n) => n.toLowerCase() === name.toLowerCase())) {
+        showToast("Nome già presente");
+        return;
+      }
+      list.push(name);
+      inp.value = "";
+      setStaffNames(role, list);
+    }
+
+    function removeStaffName(role, idx) {
+      const list = getStaffNames(role);
+      list.splice(idx, 1);
+      setStaffNames(role, list);
+    }
+
+    function renderStaffNamesBox() {
+      const box = document.getElementById("staffNamesBox");
+      if (!box) return;
+      const ae = document.activeElement;
+      if (ae && ae.tagName === "INPUT" && box.contains(ae) && ae.value) return;
+      const groups = [["camerieri", "Camerieri"], ["cucina", "Cucina"], ["bar", "Bar"]];
+      box.innerHTML = groups.map(([k, label]) => {
+        const list = getStaffNames(k);
+        const chips = list.length
+          ? list.map((n, i) => `<span class="badge-dept badge-bar" style="display:inline-flex; gap:8px; align-items:center; margin:0 6px 6px 0; padding:6px 10px; font-size:0.9rem;">${escHtml(n)} <button style="background:none; border:none; color:inherit; font-weight:900; cursor:pointer;" onclick="removeStaffName('${k}', ${i})" aria-label="Elimina ${escHtml(n)}">✕</button></span>`).join("")
+          : `<span style="color:var(--text-muted); font-size:0.85rem;">Nessun nome inserito.</span>`;
+        return `<div style="margin-bottom:16px;"><div style="font-weight:800; margin-bottom:8px;">${label}</div><div style="display:flex; gap:8px; margin-bottom:8px;"><input type="text" id="staffNameInput_${k}" class="input-dark" placeholder="Nome (es. Marco)" /><button class="btn-primary-full" style="width:auto; padding:0 18px;" onclick="addStaffName('${k}')">Aggiungi</button></div><div>${chips}</div></div>`;
+      }).join("");
+    }
+
+    // ---- "Chi sei?" nelle schermate cameriere, cucina e bar ----
+    function whoKey(view) {
+      return view === "cameriere" ? "camerieri" : view;
+    }
+
+    function getWho(view) {
+      try { return localStorage.getItem("caffe_museo_who_" + view) || ""; } catch (e) { return ""; }
+    }
+
+    function setWho(view, val) {
+      try { localStorage.setItem("caffe_museo_who_" + view, val); } catch (e) {}
+      showToast(val ? `Ciao ${val}!` : "Nome rimosso");
+    }
+
+    function renderWhoSelects() {
+      ["cucina", "bar", "cameriere"].forEach((view) => {
+        const sel = document.getElementById("whoSel_" + view);
+        if (!sel || document.activeElement === sel) return;
+        const names = getStaffNames(whoKey(view));
+        const cur = getWho(view);
+        const sig = names.join("|") + "#" + cur;
+        if (sel.dataset.sig === sig) return;
+        sel.innerHTML = `<option value="">👤 Chi sei? Scegli il tuo nome</option>` + names.map((n) => `<option value="${escHtml(n)}"${n === cur ? " selected" : ""}>${escHtml(n)}</option>`).join("");
+        sel.dataset.sig = sig;
+      });
+    }
+
+    function readyByLabel(ord) {
+      const parts = [];
+      if (ord.readyByCucina) parts.push("cucina: " + ord.readyByCucina);
+      if (ord.readyByBar) parts.push("bar: " + ord.readyByBar);
+      return parts.length ? `<span class="ticket-meta" style="display:block;">✅ ${escHtml(parts.join(" • "))}</span>` : "";
+    }
+
     function setQrMode(mode) {
       appState.qrMode = mode;
       saveState();
     }
 
     function addNewProduct() {
-      const cat = document.getElementById("newProdCat").value.trim() || "Altro";
+      const catSel = document.getElementById("newProdCatSel").value;
+      const cat = (catSel === "__new__" ? document.getElementById("newProdCat").value.trim() : catSel) || "Altro";
+      pendingCat = cat;
       const dept = document.getElementById("newProdDept").value;
       const name = document.getElementById("newProdName").value.trim();
       const price = parseFloat(document.getElementById("newProdPrice").value);
@@ -2337,6 +2470,7 @@
 
       document.getElementById("newProdName").value = "";
       document.getElementById("newProdPrice").value = "";
+      document.getElementById("newProdCat").value = "";
       saveState();
       showToast("Prodotto aggiunto!");
     }
@@ -2366,6 +2500,8 @@
     }
 
     function renderGestoreView() {
+      renderCatSelect();
+      renderStaffNamesBox();
       const venueInput = document.getElementById("venueNameInput");
       if (venueInput && document.activeElement !== venueInput) {
         venueInput.value = appState.venueName || "";
@@ -2427,10 +2563,12 @@
       if (allDone) {
         if (dept === "cucina" && ord.statusCucina !== "pronto") {
           ord.statusCucina = "pronto";
+          ord.readyByCucina = getWho("cucina");
           playAlertSound("pronto");
         }
         if (dept === "bar" && ord.statusBar !== "pronto") {
           ord.statusBar = "pronto";
+          ord.readyByBar = getWho("bar");
           playAlertSound("pronto");
         }
       } else {
@@ -2451,8 +2589,8 @@
         ord.items.forEach((i) => {
           if (i.dept === dept) i.doneQty = i.qty;
         });
-        if (dept === "cucina") ord.statusCucina = "pronto";
-        if (dept === "bar") ord.statusBar = "pronto";
+        if (dept === "cucina") { ord.statusCucina = "pronto"; ord.readyByCucina = getWho("cucina"); }
+        if (dept === "bar") { ord.statusBar = "pronto"; ord.readyByBar = getWho("bar"); }
         playAlertSound("pronto");
       } else if (currentStatus === "pronto") {
         if (dept === "cucina") ord.statusCucina = "consegnato";
@@ -2529,6 +2667,7 @@
       const ord = appState.orders.find((o) => o.id === orderId);
       if (!ord) return;
       ord.deliveredByWaiter = true;
+      ord.deliveredBy = getWho("cameriere");
       if (ord.statusBar !== "none") ord.statusBar = "consegnato";
       if (ord.statusCucina !== "none") ord.statusCucina = "consegnato";
       syncSingleOrderToCloud(ord);
@@ -2567,7 +2706,7 @@
                   <span class="ticket-big-num">${ord.table}</span>
                   <span class="ticket-meta">tavolo • ${ord.time}</span>
                 </div>
-                ${isAnyReady ? `<span class="ready-pill-alert">🔔 DA RITIRARE!</span>` : ""}
+                ${readyByLabel(ord)}${isAnyReady ? `<span class="ready-pill-alert">🔔 DA RITIRARE!</span>` : ""}
               </div>
               ${ord.items
                 .map((i) => {
@@ -2795,6 +2934,7 @@
     }
 
     function renderAllViews() {
+      renderWhoSelects();
       updateNavBadges();
       renderClientView();
       renderGestoreView();
