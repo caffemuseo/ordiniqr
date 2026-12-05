@@ -1226,7 +1226,7 @@
         Richiesto a chi apre l'app senza QR tavolo. I clienti al tavolo entrano senza PIN.
       </p>
       <div style="display:flex; gap:8px;">
-        <input type="text" inputmode="numeric" maxlength="6" id="newStaffPinInput" class="input-dark" placeholder="Nuovo PIN numerico (default: 1234)" />
+        <input type="text" inputmode="numeric" maxlength="6" id="newStaffPinInput" class="input-dark" placeholder="Il PIN staff (6 cifre) si cambia da Firebase" />
         <button class="btn-primary-full" style="width:auto; padding:0 18px;" onclick="updateStaffPin()">Salva PIN</button>
       </div>
     </div>
@@ -1234,7 +1234,7 @@
     <div class="section-heading no-print">Password Admin (Sezione Admin)</div>
     <div class="admin-box no-print">
       <div style="display:flex; gap:8px;">
-        <input type="text" id="newGestorePwd" class="input-dark" placeholder="Nuova password gestore (default: 1234)" />
+        <input type="text" id="newGestorePwd" class="input-dark" placeholder="Nuova password gestore (minimo 6 caratteri)" />
         <button class="btn-primary-full" style="width:auto; padding:0 18px;" onclick="updateGestorePassword()">Salva</button>
       </div>
     </div>
@@ -1304,7 +1304,7 @@
     <div class="modal-box">
       <h2 style="margin-bottom:8px;">Accesso Admin</h2>
       <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:14px;">
-        Inserisci la password per modificare tavoli, logo e prodotti (default: <strong>1234</strong>).
+        Inserisci la password del gestore per modificare tavoli, logo e prodotti.
       </p>
       <input type="password" id="pwdInput" class="input-dark" placeholder="Password..." style="margin-bottom:12px;" />
       <div style="display:flex; gap:10px;">
@@ -1369,6 +1369,7 @@
   <!-- FIREBASE SDK -->
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 
   <script>
     // =========================================================================
@@ -1434,10 +1435,28 @@
       appId: "1:40225881624:web:5d7cd2330d567be7cd8d6d"
     };
 
+    // Account creati in Firebase > Authentication (Email/Password)
+    const STAFF_EMAIL = "staff@caffemuseo.it";
+    const GESTORE_EMAIL = "gestore@caffemuseo.it";
+    const STAFF_PIN_LEN = 6;
+
     const useFirebase = firebaseConfig.apiKey !== "INSERISCI_LA_TUA_API_KEY";
     let db = null;
     let isDbOnline = false;
     let dbPermissionError = false;
+    let sdkConnected = false;
+    let authReady = false;
+    let ordersSyncReady = false;
+    let lastLocalWriteAt = 0;
+
+    async function restUrl(path) {
+      let tok = "";
+      try {
+        const u = firebase.auth().currentUser;
+        if (u) tok = "&auth=" + (await u.getIdToken());
+      } catch (e) {}
+      return `${firebaseConfig.databaseURL}/${path}.json?t=${Date.now()}${tok}`;
+    }
 
     function normalizeOrders(rawOrders) {
       if (!rawOrders || typeof rawOrders !== "object") return [];
@@ -1460,13 +1479,40 @@
       return normalized;
     }
 
+    function notifyOrderChanges(prevOrders, nextOrders) {
+      const tab = currentActiveTab;
+      if (!["cucina", "bar", "cameriere"].includes(tab)) return;
+      const prevById = {};
+      prevOrders.forEach((o) => { prevById[o.id] = o; });
+      let beep = null;
+      let msg = null;
+      nextOrders.forEach((o) => {
+        const p = prevById[o.id];
+        const hasC = o.statusCucina && o.statusCucina !== "none";
+        const hasB = o.statusBar && o.statusBar !== "none";
+        if (!p) {
+          const relevant = tab === "cameriere" || (tab === "cucina" && hasC) || (tab === "bar" && hasB);
+          if (relevant && beep !== "pronto") { beep = "nuovo"; msg = `Nuovo ordine al Tavolo ${o.table}!`; }
+          return;
+        }
+        [["cucina", "statusCucina"], ["bar", "statusBar"]].forEach(([dept, key]) => {
+          if (o[key] === "pronto" && p[key] !== "pronto") {
+            beep = "pronto";
+            msg = `Tavolo ${o.table}: ${dept} pronto!`;
+          }
+        });
+      });
+      if (beep) {
+        playAlertSound(beep);
+        if (msg) showToast(msg);
+      }
+    }
+
     function applyCloudRootSnapshot(rootData) {
       if (!rootData || typeof rootData !== "object") return;
 
       if (rootData.settings && typeof rootData.settings === "object") {
         const s = rootData.settings;
-        appState.password = s.password || DEFAULT_STATE.password;
-        appState.staffPin = s.staffPin || DEFAULT_STATE.staffPin;
         appState.maxTables = s.maxTables || DEFAULT_STATE.maxTables;
         appState.qrMode = s.qrMode || DEFAULT_STATE.qrMode;
         appState.venueName = s.venueName !== undefined ? s.venueName : DEFAULT_STATE.venueName;
@@ -1476,7 +1522,8 @@
         }
       }
 
-      const incomingOrders = normalizeOrders(rootData.orders);
+      const keepOrders = rootData.__staff && !rootData.__ordersLoaded;
+      const incomingOrders = keepOrders ? appState.orders : normalizeOrders(rootData.orders);
       const incomingOcc = normalizeOccupiedTables(rootData.occupiedTables);
 
       const prevOrdersJson = JSON.stringify(appState.orders);
@@ -1484,23 +1531,12 @@
       const prevOccJson = JSON.stringify(appState.occupiedTables);
       const nextOccJson = JSON.stringify(incomingOcc);
 
-      if (hasReceivedInitialCloudSync && prevOrdersJson !== nextOrdersJson) {
-        const oldReadyCount = appState.orders.filter(
-          (o) => o.statusCucina === "pronto" || o.statusBar === "pronto"
-        ).length;
-        const newReadyCount = incomingOrders.filter(
-          (o) => o.statusCucina === "pronto" || o.statusBar === "pronto"
-        ).length;
-
-        if (newReadyCount > oldReadyCount && ["cucina", "bar", "cameriere"].includes(currentActiveTab)) {
-          playAlertSound("pronto");
-        } else if (incomingOrders.length > appState.orders.length && ["cucina", "bar", "cameriere"].includes(currentActiveTab)) {
-          playAlertSound("nuovo");
-          showToast(`Nuovo ordine al Tavolo ${incomingOrders[incomingOrders.length - 1].table}!`);
-        }
+      if (ordersSyncReady && prevOrdersJson !== nextOrdersJson) {
+        notifyOrderChanges(appState.orders, incomingOrders);
       }
 
       appState.orders = incomingOrders;
+      if (rootData.__ordersLoaded) ordersSyncReady = true;
       appState.occupiedTables = incomingOcc;
       hasReceivedInitialCloudSync = true;
       updateDbConnectionLed(true);
@@ -1514,21 +1550,33 @@
       }
     }
 
-    // Sincronizzazione HTTPS REST diretta (garantisce ricezione su PC anche se il WebSocket viene filtrato)
+    // Sincronizzazione HTTPS REST di riserva (solo se il collegamento in tempo reale e' caduto)
     async function syncFromCloudRest(showFeedback = false) {
       if (!useFirebase) return;
+      if (!showFeedback && (sdkConnected || Date.now() - lastLocalWriteAt < 5000)) return;
       try {
-        const url = `${firebaseConfig.databaseURL}/caffemuseo_live.json?t=${Date.now()}`;
-        const res = await fetch(url, { cache: "no-store" });
-        if (res.status === 401 || res.status === 403) {
-          dbPermissionError = true;
-          updateDbConnectionLed(false, "Errore Permessi DB");
-          return;
+        let root;
+        if (firebase.auth().currentUser) {
+          const res = await fetch(await restUrl("caffemuseo_live"), { cache: "no-store" });
+          if (res.status === 401 || res.status === 403) {
+            dbPermissionError = true;
+            updateDbConnectionLed(false, "Errore Permessi DB");
+            return;
+          }
+          if (!res.ok) return;
+          root = (await res.json()) || {};
+          root.__staff = true;
+          root.__ordersLoaded = true;
+        } else {
+          const [rs, ro] = await Promise.all([
+            fetch(await restUrl("caffemuseo_live/settings"), { cache: "no-store" }),
+            fetch(await restUrl("caffemuseo_live/occupiedTables"), { cache: "no-store" })
+          ]);
+          if (!rs.ok || !ro.ok) return;
+          root = { settings: await rs.json(), occupiedTables: (await ro.json()) || {} };
         }
-        if (!res.ok) return;
-        const data = await res.json();
         dbPermissionError = false;
-        applyCloudRootSnapshot(data || {});
+        applyCloudRootSnapshot(root);
         if (showFeedback) {
           showToast(`Sincronizzato (${appState.orders.length} ordini)`);
         }
@@ -1578,17 +1626,44 @@
       db = firebase.database();
 
       db.ref(".info/connected").on("value", (snap) => {
-        updateDbConnectionLed(snap.val() === true);
+        sdkConnected = snap.val() === true;
+        updateDbConnectionLed(sdkConnected);
       });
 
-      // Ascolto globale su `caffemuseo_live` per catturare ogni singola modifica istantaneamente
-      db.ref("caffemuseo_live").on("value", (snap) => {
-        if (snap.exists()) {
-          applyCloudRootSnapshot(snap.val());
-        } else if (!isClientQrSession) {
-          saveSettingsToCloud();
-        }
+      // Ascolti separati: tutti leggono impostazioni e tavoli; gli ordini solo lo staff dopo il login
+      const cloudRoot = {};
+      let ordersUnsub = null;
+      db.ref("caffemuseo_live/settings").on("value", (snap) => {
+        cloudRoot.settings = snap.val();
+        if (!snap.exists() && gestoreUnlocked) saveSettingsToCloud();
+        applyCloudRootSnapshot(cloudRoot);
       }, handleFirebaseError);
+      db.ref("caffemuseo_live/occupiedTables").on("value", (snap) => {
+        cloudRoot.occupiedTables = snap.val() || {};
+        applyCloudRootSnapshot(cloudRoot);
+      }, handleFirebaseError);
+
+      firebase.auth().onAuthStateChanged((user) => {
+        authReady = true;
+        gestoreUnlocked = Boolean(user) && user.email === GESTORE_EMAIL;
+        if (ordersUnsub) { ordersUnsub(); ordersUnsub = null; }
+        cloudRoot.__staff = Boolean(user);
+        cloudRoot.__ordersLoaded = false;
+        ordersSyncReady = false;
+        if (user) {
+          const ordersRef = db.ref("caffemuseo_live/orders");
+          const cb = (snap) => {
+            cloudRoot.orders = snap.val() || {};
+            cloudRoot.__ordersLoaded = true;
+            applyCloudRootSnapshot(cloudRoot);
+          };
+          ordersRef.on("value", cb, handleFirebaseError);
+          ordersUnsub = () => ordersRef.off("value", cb);
+          if (gestoreUnlocked && cloudRoot.settings === null) saveSettingsToCloud();
+        }
+        checkStaffPinGate();
+        renderAllViews();
+      });
 
       // Lettura iniziale immediata + controllo periodico ogni 3 secondi (paracadute anti-firewall/proxy PC)
       syncFromCloudRest(false);
@@ -1604,11 +1679,10 @@
     // SCRITTURE ATOMICHE SU CLOUD (SDK + REST BACKUP)
     // =========================================================================
     function saveSettingsToCloud() {
+      lastLocalWriteAt = Date.now();
       saveLocalCache();
       if (useFirebase && db) {
         const settingsPayload = {
-          password: appState.password,
-          staffPin: appState.staffPin,
           maxTables: appState.maxTables,
           qrMode: appState.qrMode,
           venueName: appState.venueName,
@@ -1621,6 +1695,7 @@
     }
 
     async function syncSingleOrderToCloud(orderObj) {
+      lastLocalWriteAt = Date.now();
       saveLocalCache();
       renderAllViews();
       if (useFirebase && orderObj && orderObj.id) {
@@ -1631,9 +1706,9 @@
         } catch (err) {
           handleFirebaseError(err);
         }
-        // Scrittura diretta REST di sicurezza per garantire che arrivi anche con connessioni mobili instabili
-        try {
-          await fetch(`${firebaseConfig.databaseURL}/caffemuseo_live/orders/${orderObj.id}.json`, {
+        // Scrittura diretta REST solo se l'SDK non e' connesso
+        if (!sdkConnected) try {
+          await fetch(await restUrl(`caffemuseo_live/orders/${orderObj.id}`), {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(orderObj)
@@ -1643,6 +1718,7 @@
     }
 
     async function syncTableOccupancyToCloud(tableNum, isOccupied) {
+      lastLocalWriteAt = Date.now();
       if (isOccupied) {
         appState.occupiedTables[String(tableNum)] = true;
       } else {
@@ -1662,8 +1738,8 @@
         } catch (err) {
           handleFirebaseError(err);
         }
-        try {
-          await fetch(`${firebaseConfig.databaseURL}/caffemuseo_live/occupiedTables/${tableNum}.json`, {
+        if (!sdkConnected) try {
+          await fetch(await restUrl(`caffemuseo_live/occupiedTables/${tableNum}`), {
             method: isOccupied ? "PUT" : "DELETE",
             headers: { "Content-Type": "application/json" },
             body: isOccupied ? "true" : null
@@ -1680,6 +1756,13 @@
     // AUDIO NOTIFICA
     // =========================================================================
     let audioCtx = null;
+    function unlockAudio() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+      } catch (e) {}
+    }
+    ["pointerdown", "keydown", "touchstart"].forEach((ev) => document.addEventListener(ev, unlockAudio, { passive: true }));
     function playAlertSound(type = "pronto") {
       try {
         if (!audioCtx) {
@@ -1771,9 +1854,8 @@
     let currentPinBuffer = "";
 
     function isStaffAuthorized() {
-      const savedPin = localStorage.getItem("caffe_museo_staff_pin_ok");
-      const expectedPin = String(appState.staffPin || "1234");
-      return savedPin === expectedPin;
+      if (!useFirebase) return true;
+      return Boolean(firebase.auth().currentUser);
     }
 
     function checkStaffPinGate() {
@@ -1781,6 +1863,7 @@
         document.getElementById("staffPinOverlay").classList.remove("open");
         return;
       }
+      if (!authReady) return;
       if (!isStaffAuthorized()) {
         currentPinBuffer = "";
         updatePinDots();
@@ -1791,7 +1874,7 @@
     }
 
     function updatePinDots() {
-      const expectedLen = String(appState.staffPin || "1234").length;
+      const expectedLen = STAFF_PIN_LEN;
       const container = document.getElementById("pinDotsContainer");
       let dotsHtml = "";
       for (let i = 0; i < expectedLen; i++) {
@@ -1801,24 +1884,25 @@
     }
 
     function pressPinKey(digit) {
-      const expectedPin = String(appState.staffPin || "1234");
-      if (currentPinBuffer.length >= expectedPin.length) return;
+      if (currentPinBuffer.length >= STAFF_PIN_LEN) return;
       currentPinBuffer += digit;
       document.getElementById("pinErrorMsg").textContent = "";
       updatePinDots();
 
-      if (currentPinBuffer.length === expectedPin.length) {
-        if (currentPinBuffer === expectedPin) {
-          localStorage.setItem("caffe_museo_staff_pin_ok", expectedPin);
+      if (currentPinBuffer.length === STAFF_PIN_LEN) {
+        const pin = currentPinBuffer;
+        firebase.auth().signInWithEmailAndPassword(STAFF_EMAIL, pin).then(() => {
+          currentPinBuffer = "";
+          updatePinDots();
           document.getElementById("staffPinOverlay").classList.remove("open");
           showToast("Accesso Staff sbloccato!");
-        } else {
+        }).catch(() => {
           document.getElementById("pinErrorMsg").textContent = "PIN errato, riprova.";
           setTimeout(() => {
             currentPinBuffer = "";
             updatePinDots();
           }, 450);
-        }
+        });
       }
     }
 
@@ -1834,16 +1918,7 @@
     }
 
     function updateStaffPin() {
-      const np = document.getElementById("newStaffPinInput").value.trim();
-      if (!/^[0-9]{4,6}$/.test(np)) {
-        alert("Inserisci un PIN numerico da 4 a 6 cifre (es. 1234).");
-        return;
-      }
-      appState.staffPin = np;
-      localStorage.setItem("caffe_museo_staff_pin_ok", np);
-      document.getElementById("newStaffPinInput").value = "";
-      saveState();
-      showToast("Nuovo PIN Staff salvato!");
+      alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > staff > Reimposta password (6 cifre).");
     }
 
     // Pulisce vecchi Service Worker in cache se presenti
@@ -2216,17 +2291,18 @@
 
     function verifyGestorePwd() {
       const val = document.getElementById("pwdInput").value;
-      if (val === appState.password) {
+      firebase.auth().signInWithEmailAndPassword(GESTORE_EMAIL, val).then(() => {
         gestoreUnlocked = true;
         closePwdModal();
         switchTab("gestore");
-      } else {
+      }).catch(() => {
         alert("Password errata.");
-      }
+      });
     }
 
     function logoutGestore() {
       gestoreUnlocked = false;
+      firebase.auth().signOut();
       switchTab("cliente");
     }
 
@@ -2272,14 +2348,21 @@
 
     function updateGestorePassword() {
       const np = document.getElementById("newGestorePwd").value.trim();
-      if (np.length < 3) {
-        alert("La password deve avere almeno 3 caratteri.");
+      if (np.length < 6) {
+        alert("La password deve avere almeno 6 caratteri.");
         return;
       }
-      appState.password = np;
-      document.getElementById("newGestorePwd").value = "";
-      saveState();
-      showToast("Password aggiornata!");
+      const u = firebase.auth().currentUser;
+      if (!u || u.email !== GESTORE_EMAIL) {
+        alert("Entra prima come gestore.");
+        return;
+      }
+      u.updatePassword(np).then(() => {
+        document.getElementById("newGestorePwd").value = "";
+        showToast("Password aggiornata!");
+      }).catch(() => {
+        alert("Non riuscito: esci dal gestore, rientra e riprova.");
+      });
     }
 
     function renderGestoreView() {
