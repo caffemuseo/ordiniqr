@@ -1181,7 +1181,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v14</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v15</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1240,7 +1240,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v14)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v15)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1752,6 +1752,7 @@
             };
           });
           ordersSyncReady = true;
+          setTimeout(() => autoPurgeOldPaidOrders(), 1500);
         } else if (prevOrdersJson !== nextOrdersJson) {
           notifyOrderChanges(appState.orders, incomingOrders);
         }
@@ -2383,7 +2384,7 @@
 
     // Pulizia automatica vecchi Service Worker e Cache del browser per aggiornamento immediato a v14
     (async function purgeOldCachesAndSW() {
-      const APP_VER = "v14";
+      const APP_VER = "v15";
       try {
         let hadSW = false;
         if ("serviceWorker" in navigator) {
@@ -3591,6 +3592,37 @@
       const stillUnpaidOnTable = appState.orders.some((o) => o.table === ord.table && !o.paid);
       syncTableOccupancyToCloud(ord.table, stillUnpaidOnTable);
       showToast(ord.paid ? `Tavolo ${ord.table} segnato PAGATO!` : `Tavolo ${ord.table} rimesso DA PAGARE`);
+    }
+
+    let autoPurgeDoneInSession = false;
+    async function autoPurgeOldPaidOrders() {
+      if (autoPurgeDoneInSession || isClientQrSession || !useFirebase) return;
+      const u = firebase.auth().currentUser;
+      if (!u) return;
+      autoPurgeDoneInSession = true;
+
+      // 2 giorni per le versioni demo, 30 giorni per la versione ufficiale
+      const maxAgeDays = DEMO_ENABLED ? 2 : 30;
+      const cutoffTs = Date.now() - maxAgeDays * 24 * 60 * 60 * 1000;
+
+      const oldPaidOrders = appState.orders.filter(
+        (o) => o && o.paid === true && Number(o.createdAt) > 0 && Number(o.createdAt) < cutoffTs
+      );
+      if (oldPaidOrders.length === 0) return;
+
+      const oldIds = new Set(oldPaidOrders.map((o) => o.id));
+      appState.orders = appState.orders.filter((o) => !oldIds.has(o.id));
+      saveLocalCache();
+      renderAllViews();
+
+      for (const id of oldIds) {
+        try {
+          if (db) await db.ref(`${ROOT}/orders/${id}`).remove();
+          if (!sdkConnected) {
+            await fetch(await restUrl(`${ROOT}/orders/${id}`), { method: "DELETE" });
+          }
+        } catch (e) {}
+      }
     }
 
     async function clearPaidHistory() {
