@@ -630,6 +630,33 @@
       cursor: pointer;
     }
 
+    .admin-cat-group {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .admin-cat-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+      border-radius: 12px;
+      font-weight: 900;
+      font-size: 1.05rem;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      border-left: 5px solid transparent;
+    }
+    .admin-cat-header.cat-theme-0 { background: rgba(251, 191, 36, 0.16); border-left-color: #fbbf24; color: #fde68a; }
+    .admin-cat-header.cat-theme-1 { background: rgba(56, 189, 248, 0.16); border-left-color: #38bdf8; color: #bae6fd; }
+    .admin-cat-header.cat-theme-2 { background: rgba(251, 146, 60, 0.16); border-left-color: #fb923c; color: #fed7aa; }
+    .admin-cat-header.cat-theme-3 { background: rgba(16, 185, 129, 0.16); border-left-color: #10b981; color: #a7f3d0; }
+    .admin-cat-header.cat-theme-4 { background: rgba(192, 132, 252, 0.16); border-left-color: #c084fc; color: #e9d5ff; }
+
     .admin-prod-item {
       display: flex;
       justify-content: space-between;
@@ -639,6 +666,37 @@
       gap: 8px;
     }
     .admin-prod-item:last-child { border-bottom: none; }
+
+    .admin-actions-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .btn-move {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: var(--bg);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      font-size: 0.95rem;
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s;
+    }
+    .btn-move:hover:not(:disabled),
+    .btn-move:active:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .btn-move:disabled {
+      opacity: 0.28;
+      cursor: not-allowed;
+    }
 
     .badge-dept {
       font-size: 0.7rem;
@@ -757,6 +815,31 @@
       animation: pulseBadge 1.5s infinite;
     }
 
+    .waiter-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      font-weight: 900;
+      padding: 6px 12px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+    .waiter-status-pill.waiting {
+      background: rgba(251, 191, 36, 0.16);
+      border: 1.5px solid var(--accent);
+      color: var(--accent);
+    }
+    .waiter-status-pill.deliver {
+      background: #fde047;
+      border: 1.5px solid #ffffff;
+      color: #0b0e14;
+      box-shadow: 0 0 14px rgba(253, 224, 71, 0.55);
+      animation: pulseBadge 1.3s infinite;
+    }
+
     .paid-pill-badge {
       background: var(--green);
       color: #0b0e14;
@@ -856,6 +939,12 @@
       font-weight: 900;
       font-size: 1.15rem;
       cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .btn-waiter-delivered.pending-delivery {
+      background: var(--accent);
+      color: #0b0e14;
+      box-shadow: 0 4px 16px rgba(251, 191, 36, 0.4);
     }
 
     .waiter-tables-grid {
@@ -1074,6 +1163,8 @@
   </style>
 </head>
 <body>
+<div id="demoBanner" style="display:none; position:sticky; top:0; z-index:9999; background:#f5b700; color:#111; text-align:center; font-weight:800; padding:6px 10px; font-size:0.9rem;"></div>
+<div id="demoExpiredOverlay" style="display:none; position:fixed; inset:0; z-index:10000; background:rgba(8,10,20,0.96); color:#fff; align-items:center; justify-content:center; text-align:center; padding:24px;"><div><div style="font-size:2.2rem; margin-bottom:12px;">⏳</div><div id="demoExpiredMsg" style="font-size:1.3rem; font-weight:800; line-height:1.4;"></div></div></div>
 
   <!-- BARRA DI NAVIGAZIONE -->
   <nav class="top-nav" id="topNav">
@@ -1109,7 +1200,7 @@
       <div class="client-table-col">
         <div class="client-table-text-wrap">
           <span class="lbl">Tavolo</span>
-          <span class="num" id="clientTableNum">12</span>
+          <span class="num" id="clientTableNum">1</span>
         </div>
         <div class="client-venue-name" id="clientVenueName"></div>
       </div>
@@ -1118,7 +1209,7 @@
     <div class="client-confirmed-box" id="clientConfirmedBox">
       <div class="confirmed-message">
         Ordine ricevuto!<br>
-        Lo portiamo al tavolo <span id="confirmedTableNum">12</span>.
+        Lo portiamo al tavolo <span id="confirmedTableNum">1</span>.
       </div>
       <p style="margin:10px 0 0; font-size:0.95rem; opacity:0.85;">Siete in più persone? Ognuno può inviare il proprio ordine: arrivano separati, numerati per il cameriere.</p>
       <button class="btn-order-again" onclick="startAnotherOrder()">
@@ -1127,7 +1218,7 @@
     </div>
 
     <div id="clientNameRow" style="padding:12px 16px 0;">
-      <input type="text" id="clientNameInput" class="input-dark" maxlength="20" placeholder="Il tuo nome (obbligatorio)" autocomplete="given-name" />
+      <input type="text" id="clientNameInput" class="input-dark" maxlength="20" placeholder="Il tuo nome (obbligatorio)" autocomplete="off" name="ordine-nome-cliente" autocapitalize="words" spellcheck="false" />
     </div>
     <div id="clientCatalogContainer"></div>
   </section>
@@ -1178,9 +1269,10 @@
 
     <div class="section-heading no-print">Numero di tavoli</div>
     <div class="table-counter-row no-print">
-      <button class="btn-step-minus" onclick="changeMaxTables(-1)">−</button>
-      <span class="big-num-display" id="gestoreMaxTables">20</span>
-      <button class="btn-step-plus" onclick="changeMaxTables(1)">+</button>
+      <button class="btn-step-minus" type="button" onclick="changeMaxTables(-1)">−</button>
+      <input type="number" id="gestoreMaxTablesInput" min="1" max="50" value="6" onchange="setMaxTablesDirect(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}" style="width:92px; text-align:center; font-size:2.2rem; font-weight:900; background:var(--card); color:var(--text); border:1.5px solid var(--card-border); border-radius:14px; padding:6px;" />
+      <span class="big-num-display" id="gestoreMaxTables" style="display:none;">20</span>
+      <button class="btn-step-plus" type="button" onclick="changeMaxTables(1)">+</button>
     </div>
     <p class="helper-text no-print">Solo il gestore cambia il numero dei tavoli (fino a 50).</p>
 
@@ -1225,36 +1317,19 @@
       <button class="btn-primary-full" onclick="addNewProduct()">+ Aggiungi Prodotto</button>
     </div>
 
-    <div class="admin-box no-print" id="gestoreProductsList"></div>
+    <div class="no-print" id="gestoreProductsList"></div>
 
     <div class="section-heading no-print">Personale (nomi)</div>
     <div class="admin-box no-print" id="staffNamesBox"></div>
 
-    <div class="section-heading no-print">PIN Accesso Staff (Cucina, Bar, Cameriere)</div>
-    <div class="admin-box no-print">
-      <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:10px;">
-        Richiesto a chi apre l'app senza QR tavolo. I clienti al tavolo entrano senza PIN.
-      </p>
-      <div style="display:flex; gap:8px;">
-        <input type="text" inputmode="numeric" maxlength="6" id="newStaffPinInput" class="input-dark" placeholder="Il PIN staff (6 cifre) si cambia da Firebase" />
-        <button class="btn-primary-full" style="width:auto; padding:0 18px;" onclick="updateStaffPin()">Salva PIN</button>
-      </div>
-    </div>
 
-    <div class="section-heading no-print">Password Admin (Sezione Admin)</div>
-    <div class="admin-box no-print">
-      <div style="display:flex; gap:8px;">
-        <input type="text" id="newGestorePwd" class="input-dark" placeholder="Nuova password gestore (minimo 6 caratteri)" />
-        <button class="btn-primary-full" style="width:auto; padding:0 18px;" onclick="updateGestorePassword()">Salva</button>
-      </div>
-    </div>
   </section>
 
   <!-- 3. PAGINA CUCINA -->
   <section id="view-cucina" class="view-section">
     <div class="dept-header-row">
       <h1 class="page-big-title" style="margin:0;">Cucina</h1>
-      <button class="btn-sound-test" onclick="playAlertSound('pronto')">🔔 Prova Audio</button>
+      <button class="btn-sound-test" onclick="enableStaffAlerts()">🔔 Attiva Audio e Notifiche</button>
     </div>
     <div class="who-row"><select id="whoSel_cucina" class="input-dark" onchange="setWho('cucina', this.value)"></select></div>
     <div class="orders-feed" id="cucinaOrdersList"></div>
@@ -1264,7 +1339,7 @@
   <section id="view-bar" class="view-section">
     <div class="dept-header-row">
       <h1 class="page-big-title" style="margin:0;">Bar</h1>
-      <button class="btn-sound-test" onclick="playAlertSound('pronto')">🔔 Prova Audio</button>
+      <button class="btn-sound-test" onclick="enableStaffAlerts()">🔔 Attiva Audio e Notifiche</button>
     </div>
     <div class="who-row"><select id="whoSel_bar" class="input-dark" onchange="setWho('bar', this.value)"></select></div>
     <div class="orders-feed" id="barOrdersList"></div>
@@ -1274,7 +1349,7 @@
   <section id="view-cameriere" class="view-section">
     <div class="dept-header-row">
       <h1 class="page-big-title" style="margin:0;">Cameriere</h1>
-      <button class="btn-sound-test" onclick="playAlertSound('pronto')">🔔 Prova Audio</button>
+      <button class="btn-sound-test" onclick="enableStaffAlerts()">🔔 Attiva Audio e Notifiche</button>
     </div>
 
     <div class="who-row"><select id="whoSel_cameriere" class="input-dark" onchange="setWho('cameriere', this.value)"></select></div>
@@ -1320,7 +1395,7 @@
       <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:14px;">
         Inserisci la password del gestore per modificare tavoli, logo e prodotti.
       </p>
-      <input type="password" id="pwdInput" class="input-dark" placeholder="Password..." style="margin-bottom:12px;" />
+      <input type="password" id="pwdInput" autocomplete="new-password" class="input-dark" placeholder="Password..." onkeydown="if(event.key==='Enter'){event.preventDefault();verifyGestorePwd();}" style="margin-bottom:12px;" />
       <div style="display:flex; gap:10px;">
         <button class="btn-step-minus" style="flex:1; width:auto;" onclick="closePwdModal()">Annulla</button>
         <button class="btn-primary-full" style="flex:1;" onclick="verifyGestorePwd()">Entra</button>
@@ -1354,28 +1429,46 @@
   <div class="staff-pin-overlay" id="staffPinOverlay">
     <div class="pin-card">
       <h2 style="font-size:1.45rem; font-weight:900; margin-bottom:6px;">Accesso Staff</h2>
-      <p style="color:var(--text-muted); font-size:0.9rem;">Inserisci il PIN del locale per accedere a ordini, cucina e bar.</p>
-      <div class="pin-dots" id="pinDotsContainer">
+      <p style="color:var(--text-muted); font-size:0.9rem;">PIN a 6 cifre per <strong>Cucina, Bar e Camerieri</strong>.</p>
+      <input
+        type="password"
+        id="staffPinKeyboardInput"
+        inputmode="numeric"
+        maxlength="6"
+        autocomplete="one-time-code"
+        placeholder="••••••"
+        oninput="onPinKeyboardInput(this.value)"
+        onkeydown="if(event.key==='Enter'){event.preventDefault();submitCurrentPin();}"
+        style="width:100%; margin:14px 0 6px; padding:14px; border-radius:14px; border:2px solid var(--accent); background:var(--bg); color:var(--text); font-size:1.6rem; font-weight:900; text-align:center; letter-spacing:8px;"
+      />
+      <div class="pin-dots" id="pinDotsContainer" style="margin:12px 0 18px;">
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
         <div class="pin-dot"></div>
         <div class="pin-dot"></div>
         <div class="pin-dot"></div>
         <div class="pin-dot"></div>
       </div>
       <div class="pin-keypad">
-        <button class="pin-key" onclick="pressPinKey('1')">1</button>
-        <button class="pin-key" onclick="pressPinKey('2')">2</button>
-        <button class="pin-key" onclick="pressPinKey('3')">3</button>
-        <button class="pin-key" onclick="pressPinKey('4')">4</button>
-        <button class="pin-key" onclick="pressPinKey('5')">5</button>
-        <button class="pin-key" onclick="pressPinKey('6')">6</button>
-        <button class="pin-key" onclick="pressPinKey('7')">7</button>
-        <button class="pin-key" onclick="pressPinKey('8')">8</button>
-        <button class="pin-key" onclick="pressPinKey('9')">9</button>
-        <button class="pin-key" style="font-size:1rem; color:var(--red);" onclick="clearPinInput()">Canc</button>
-        <button class="pin-key" onclick="pressPinKey('0')">0</button>
-        <button class="pin-key" style="font-size:1.1rem; color:var(--accent);" onclick="backspacePinInput()">⌫</button>
+        <button class="pin-key" type="button" onclick="pressPinKey('1')">1</button>
+        <button class="pin-key" type="button" onclick="pressPinKey('2')">2</button>
+        <button class="pin-key" type="button" onclick="pressPinKey('3')">3</button>
+        <button class="pin-key" type="button" onclick="pressPinKey('4')">4</button>
+        <button class="pin-key" type="button" onclick="pressPinKey('5')">5</button>
+        <button class="pin-key" type="button" onclick="pressPinKey('6')">6</button>
+        <button class="pin-key" type="button" onclick="pressPinKey('7')">7</button>
+        <button class="pin-key" type="button" onclick="pressPinKey('8')">8</button>
+        <button class="pin-key" type="button" onclick="pressPinKey('9')">9</button>
+        <button class="pin-key" type="button" style="font-size:1rem; color:var(--red);" onclick="clearPinInput()">Canc</button>
+        <button class="pin-key" type="button" onclick="pressPinKey('0')">0</button>
+        <button class="pin-key" type="button" style="font-size:1.1rem; color:var(--accent);" onclick="backspacePinInput()">⌫</button>
       </div>
       <div id="pinErrorMsg" style="color:var(--red); font-weight:800; font-size:0.88rem; margin-top:14px; min-height:20px;"></div>
+      <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--card-border);">
+        <button type="button" onclick="openAdminFromPinScreen()" style="width:100%; padding:12px 14px; border-radius:12px; border:1.5px solid var(--accent); background:rgba(251,191,36,0.12); color:var(--accent); font-size:0.95rem; font-weight:800; cursor:pointer;">
+          🔐 Accesso Admin (solo Password)
+        </button>
+      </div>
     </div>
   </div>
 
@@ -1390,10 +1483,17 @@
     // =========================================================================
     // STATO APPLICAZIONE (INIZIALIZZATO PER PRIMO)
     // =========================================================================
+    // ---- VERSIONE UFFICIALE CAFFE' MUSEO (PRODUZIONE) ----
+    const DEMO_ENABLED = false;
+    const DEMO_CONTACT = "";
+    const demoCode = "";
+    const ROOT = "caffemuseo_live";
+    const LOCAL_KEY = "caffe_museo_qr_v7";
+
     const DEFAULT_STATE = {
       password: "1234",
       staffPin: "1234",
-      maxTables: 20,
+      maxTables: 6,
       qrMode: "per_table",
       venueName: "Caffè Museo",
       logoDataUrl: "",
@@ -1415,14 +1515,14 @@
 
     function loadLocalState() {
       try {
-        const saved = localStorage.getItem("caffe_museo_qr_v7");
+        const saved = localStorage.getItem(LOCAL_KEY);
         if (saved) return { ...DEFAULT_STATE, ...JSON.parse(saved) };
       } catch (e) {}
       return JSON.parse(JSON.stringify(DEFAULT_STATE));
     }
 
     let appState = loadLocalState();
-    let clientTable = 12;
+    let clientTable = 1;
     let clientCart = {};
     let clientOrderingAgain = false;
     let waiterOrderMode = false;
@@ -1437,7 +1537,7 @@
 
     function saveLocalCache() {
       try {
-        localStorage.setItem("caffe_museo_qr_v7", JSON.stringify(appState));
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(appState));
       } catch (e) {}
     }
 
@@ -1455,8 +1555,8 @@
     };
 
     // Account creati in Firebase > Authentication (Email/Password)
-    const STAFF_EMAIL = "staff@caffemuseo.it";
-    const GESTORE_EMAIL = "gestore@caffemuseo.it";
+    const STAFF_EMAIL = demoCode ? "staff-" + demoCode + "@demo.caffemuseo.it" : "staff@caffemuseo.it";
+    const GESTORE_EMAIL = demoCode ? "gestore-" + demoCode + "@demo.caffemuseo.it" : "gestore@caffemuseo.it";
     const STAFF_PIN_LEN = 6;
 
     const useFirebase = firebaseConfig.apiKey !== "INSERISCI_LA_TUA_API_KEY";
@@ -1475,6 +1575,39 @@
         if (u) tok = "&auth=" + (await u.getIdToken());
       } catch (e) {}
       return `${firebaseConfig.databaseURL}/${path}.json?t=${Date.now()}${tok}`;
+    }
+
+    let licenseState = { loaded: false, exists: false, expiresAt: 0, maxTables: 6, name: "" };
+    let serverOffset = 0;
+
+    function demoNow() {
+      return Date.now() + serverOffset;
+    }
+
+    function updateDemoUI() {
+      if (!demoCode || !licenseState.loaded) return;
+      const banner = document.getElementById("demoBanner");
+      const ov = document.getElementById("demoExpiredOverlay");
+      const msg = document.getElementById("demoExpiredMsg");
+      const left = licenseState.expiresAt - demoNow();
+      if (!licenseState.exists || left <= 0) {
+        ov.style.display = "flex";
+        banner.style.display = "none";
+        msg.textContent = isClientQrSession
+          ? "Ordinazione momentaneamente non disponibile. Chiedi al cameriere."
+          : (licenseState.exists ? "Demo scaduta. " : "Demo non attiva. ") + DEMO_CONTACT;
+        return;
+      }
+      ov.style.display = "none";
+      if (isClientQrSession) {
+        banner.style.display = "none";
+        return;
+      }
+      const d = Math.floor(left / 86400000);
+      const h = Math.floor((left % 86400000) / 3600000);
+      const m = Math.floor((left % 3600000) / 60000);
+      banner.style.display = "block";
+      banner.textContent = `🧪 VERSIONE DEMO${licenseState.name ? " • " + licenseState.name : ""} • scade tra ${d}g ${h}h ${m}m • max ${licenseState.maxTables} tavoli`;
     }
 
     function normalizeOrders(rawOrders) {
@@ -1498,32 +1631,86 @@
       return normalized;
     }
 
+    let knownOrderSnapshots = null;
+
     function notifyOrderChanges(prevOrders, nextOrders) {
+      if (isClientQrSession) return;
+      if (!knownOrderSnapshots) {
+        knownOrderSnapshots = {};
+        nextOrders.forEach((o) => {
+          knownOrderSnapshots[o.id] = {
+            statusCucina: o.statusCucina || "none",
+            statusBar: o.statusBar || "none"
+          };
+        });
+        return;
+      }
+
       const tab = currentActiveTab;
-      if (!["cucina", "bar", "cameriere"].includes(tab)) return;
-      const prevById = {};
-      prevOrders.forEach((o) => { prevById[o.id] = o; });
       let beep = null;
       let msg = null;
+
       nextOrders.forEach((o) => {
-        const p = prevById[o.id];
-        const hasC = o.statusCucina && o.statusCucina !== "none";
-        const hasB = o.statusBar && o.statusBar !== "none";
-        if (!p) {
-          const relevant = tab === "cameriere" || (tab === "cucina" && hasC) || (tab === "bar" && hasB);
-          if (relevant && beep !== "pronto") { beep = "nuovo"; msg = `Nuovo ordine al Tavolo ${o.table}!`; }
-          return;
-        }
-        [["cucina", "statusCucina"], ["bar", "statusBar"]].forEach(([dept, key]) => {
-          if (o[key] === "pronto" && p[key] !== "pronto") {
-            beep = "pronto";
-            msg = `Tavolo ${o.table}: ${dept} pronto!`;
+        const prev = knownOrderSnapshots[o.id];
+        const curC = o.statusCucina || "none";
+        const curB = o.statusBar || "none";
+        const hasC = curC === "attesa" || curC === "pronto";
+        const hasB = curB === "attesa" || curB === "pronto";
+
+        if (!prev) {
+          // Nuovo ordine arrivato!
+          // Suona su Cucina (se ha piatti cucina), su Bar (se ha bevande bar),
+          // e su Cameriere / Riepilogo / Admin per ogni nuovo ordine.
+          const isStaffMonitorTab = !isClientQrSession && tab !== "cliente";
+          const relevant =
+            tab === "cameriere" ||
+            tab === "riepilogo" ||
+            (tab === "cucina" && hasC) ||
+            (tab === "bar" && hasB) ||
+            (isStaffMonitorTab && tab !== "cucina" && tab !== "bar");
+
+          if (relevant && beep !== "pronto") {
+            beep = "nuovo";
+            msg = `🔔 Nuovo ordine al Tavolo ${o.table}!`;
           }
-        });
+        } else {
+          if (curC === "pronto" && prev.statusCucina !== "pronto") {
+            beep = "pronto";
+            msg = `🔔 Tavolo ${o.table}: CUCINA PRONTA!`;
+          }
+          if (curB === "pronto" && prev.statusBar !== "pronto") {
+            beep = "pronto";
+            msg = `🔔 Tavolo ${o.table}: BAR PRONTO!`;
+          }
+        }
       });
+
+      // Aggiorna mappa degli ordini conosciuti
+      const nextMap = {};
+      nextOrders.forEach((o) => {
+        nextMap[o.id] = {
+          statusCucina: o.statusCucina || "none",
+          statusBar: o.statusBar || "none"
+        };
+      });
+      knownOrderSnapshots = nextMap;
+
       if (beep) {
         playAlertSound(beep);
+        if (navigator.vibrate) {
+          try { navigator.vibrate([250, 100, 250, 100, 350]); } catch (e) {}
+        }
         if (msg) showToast(msg);
+
+        const cleanTitle = (msg || "Aggiornamento Ordini").replace(/^🔔\s*/, "");
+        const venueLabel = (appState.venueName || "").trim();
+        sendSystemPopupNotification(
+          venueLabel ? `${venueLabel} • ${cleanTitle}` : cleanTitle,
+          beep === "pronto"
+            ? "Tocca per aprire la schermata e ritirare l'ordine."
+            : "Tocca per visualizzare i dettagli dell'ordine.",
+          `ordine-${beep}-${Date.now()}`
+        );
       }
     }
 
@@ -1553,12 +1740,23 @@
       const prevOccJson = JSON.stringify(appState.occupiedTables);
       const nextOccJson = JSON.stringify(incomingOcc);
 
-      if (ordersSyncReady && prevOrdersJson !== nextOrdersJson) {
-        notifyOrderChanges(appState.orders, incomingOrders);
+      if (rootData.__ordersLoaded) {
+        if (!ordersSyncReady) {
+          // Prima sincronizzazione: memorizza lo stato iniziale senza suonare per vecchi ordini
+          knownOrderSnapshots = {};
+          incomingOrders.forEach((o) => {
+            knownOrderSnapshots[o.id] = {
+              statusCucina: o.statusCucina || "none",
+              statusBar: o.statusBar || "none"
+            };
+          });
+          ordersSyncReady = true;
+        } else if (prevOrdersJson !== nextOrdersJson) {
+          notifyOrderChanges(appState.orders, incomingOrders);
+        }
       }
 
       appState.orders = incomingOrders;
-      if (rootData.__ordersLoaded) ordersSyncReady = true;
       appState.occupiedTables = incomingOcc;
       hasReceivedInitialCloudSync = true;
       updateDbConnectionLed(true);
@@ -1579,7 +1777,7 @@
       try {
         let root;
         if (firebase.auth().currentUser) {
-          const res = await fetch(await restUrl("caffemuseo_live"), { cache: "no-store" });
+          const res = await fetch(await restUrl(ROOT), { cache: "no-store" });
           if (res.status === 401 || res.status === 403) {
             dbPermissionError = true;
             updateDbConnectionLed(false, "Errore Permessi DB");
@@ -1591,8 +1789,8 @@
           root.__ordersLoaded = true;
         } else {
           const [rs, ro] = await Promise.all([
-            fetch(await restUrl("caffemuseo_live/settings"), { cache: "no-store" }),
-            fetch(await restUrl("caffemuseo_live/occupiedTables"), { cache: "no-store" })
+            fetch(await restUrl(ROOT + "/settings"), { cache: "no-store" }),
+            fetch(await restUrl(ROOT + "/occupiedTables"), { cache: "no-store" })
           ]);
           if (!rs.ok || !ro.ok) return;
           root = { settings: await rs.json(), occupiedTables: (await ro.json()) || {} };
@@ -1639,12 +1837,15 @@
       if (String(err.code || err.message).toUpperCase().includes("PERMISSION_DENIED")) {
         dbPermissionError = true;
         updateDbConnectionLed(false, "Errore Permessi DB");
-        alert("⚠️ ATTENZIONE FIREBASE: Le regole del database stanno bloccando la sincronizzazione! Vai su Firebase Console > Realtime Database > Regole e imposta .read: true e .write: true.");
+        let who = "nessuno";
+        try { if (firebase.auth().currentUser) who = firebase.auth().currentUser.email; } catch (e) {}
+        alert("⚠️ Il database ha rifiutato l'operazione.\n\nDettaglio: " + (err.message || err.code) + "\nAccesso attuale: " + who + "\nPercorso dati: " + ROOT + "\n\nControlla: regole pubblicate, demo non scaduta, accesso come gestore per le impostazioni.");
       }
     }
 
     if (useFirebase) {
       firebase.initializeApp(firebaseConfig);
+      firebase.auth().setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(() => {});
       db = firebase.database();
 
       db.ref(".info/connected").on("value", (snap) => {
@@ -1653,27 +1854,59 @@
       });
 
       // Ascolti separati: tutti leggono impostazioni e tavoli; gli ordini solo lo staff dopo il login
+      if (demoCode) {
+        db.ref(".info/serverTimeOffset").on("value", (s) => {
+          serverOffset = s.val() || 0;
+          updateDemoUI();
+        });
+        db.ref("licenses/" + demoCode).on("value", (snap) => {
+          const v = snap.val() || {};
+          licenseState = { loaded: true, exists: snap.exists(), expiresAt: Number(v.expiresAt) || 0, maxTables: Number(v.maxTables) || 6, name: v.name || "" };
+          if (licenseState.name && !appState.venueName) {
+            appState.venueName = licenseState.name;
+          }
+          if (appState.maxTables > licenseState.maxTables) {
+            appState.maxTables = licenseState.maxTables;
+          }
+          updateDemoUI();
+          renderAllViews();
+        }, handleFirebaseError);
+        setInterval(updateDemoUI, 30000);
+      }
+
       const cloudRoot = {};
       let ordersUnsub = null;
-      db.ref("caffemuseo_live/settings").on("value", (snap) => {
+      db.ref(ROOT + "/settings").on("value", (snap) => {
         cloudRoot.settings = snap.val();
         if (!snap.exists() && gestoreUnlocked) saveSettingsToCloud();
         applyCloudRootSnapshot(cloudRoot);
       }, handleFirebaseError);
-      db.ref("caffemuseo_live/occupiedTables").on("value", (snap) => {
+      db.ref(ROOT + "/occupiedTables").on("value", (snap) => {
         cloudRoot.occupiedTables = snap.val() || {};
         applyCloudRootSnapshot(cloudRoot);
       }, handleFirebaseError);
 
       firebase.auth().onAuthStateChanged((user) => {
+        const validUser = user && (user.email === STAFF_EMAIL || user.email === GESTORE_EMAIL) ? user : null;
+        if (user && !validUser) {
+          // Account di un'altra demo o sessione precedente: scollega quello vecchio prima di chiedere il nuovo PIN
+          firebase.auth().signOut().catch(() => {});
+          return;
+        }
         authReady = true;
-        gestoreUnlocked = Boolean(user) && user.email === GESTORE_EMAIL;
+        if (validUser && validUser.email === GESTORE_EMAIL) {
+          gestoreUnlocked = true;
+        }
         if (ordersUnsub) { ordersUnsub(); ordersUnsub = null; }
-        cloudRoot.__staff = Boolean(user);
+        cloudRoot.__staff = Boolean(validUser);
         cloudRoot.__ordersLoaded = false;
         ordersSyncReady = false;
-        if (user) {
-          const ordersRef = db.ref("caffemuseo_live/orders");
+        knownOrderSnapshots = null;
+        if (validUser) {
+          if (validUser.email === STAFF_EMAIL) {
+            markPinUnlockedLocally();
+          }
+          const ordersRef = db.ref(ROOT + "/orders");
           const cb = (snap) => {
             cloudRoot.orders = snap.val() || {};
             cloudRoot.__ordersLoaded = true;
@@ -1700,21 +1933,34 @@
     // =========================================================================
     // SCRITTURE ATOMICHE SU CLOUD (SDK + REST BACKUP)
     // =========================================================================
-    function saveSettingsToCloud() {
+    async function saveSettingsToCloud() {
+      if (useFirebase && !isGestoreActuallyAuthenticated()) {
+        if (currentActiveTab !== "gestore") {
+          requestGestoreTab();
+        }
+        showToast("Sessione Admin scaduta: esci con Blocca e rientra.");
+        return;
+      }
       lastLocalWriteAt = Date.now();
       saveLocalCache();
+      renderAllViews();
       if (useFirebase && db) {
+        const u = firebase.auth().currentUser;
+        if ((!u || u.email !== GESTORE_EMAIL) && sessionGestorePwd) {
+          try {
+            await firebase.auth().signInWithEmailAndPassword(GESTORE_EMAIL, sessionGestorePwd);
+          } catch (e) {}
+        }
         const settingsPayload = {
-          maxTables: appState.maxTables,
+          maxTables: demoCode ? Math.min(appState.maxTables, licenseState.maxTables) : appState.maxTables,
           qrMode: appState.qrMode,
           venueName: appState.venueName,
           logoDataUrl: appState.logoDataUrl,
           products: appState.products,
           staffNames: { camerieri: getStaffNames("camerieri"), cucina: getStaffNames("cucina"), bar: getStaffNames("bar") }
         };
-        db.ref("caffemuseo_live/settings").set(settingsPayload, handleFirebaseError);
+        db.ref(ROOT + "/settings").set(settingsPayload, handleFirebaseError);
       }
-      renderAllViews();
     }
 
     async function syncSingleOrderToCloud(orderObj) {
@@ -1724,14 +1970,14 @@
       if (useFirebase && orderObj && orderObj.id) {
         try {
           if (db) {
-            await db.ref(`caffemuseo_live/orders/${orderObj.id}`).set(orderObj);
+            await db.ref(`${ROOT}/orders/${orderObj.id}`).set(orderObj);
           }
         } catch (err) {
           handleFirebaseError(err);
         }
         // Scrittura diretta REST solo se l'SDK non e' connesso
         if (!sdkConnected) try {
-          await fetch(await restUrl(`caffemuseo_live/orders/${orderObj.id}`), {
+          await fetch(await restUrl(`${ROOT}/orders/${orderObj.id}`), {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(orderObj)
@@ -1753,16 +1999,16 @@
         try {
           if (db) {
             if (isOccupied) {
-              await db.ref(`caffemuseo_live/occupiedTables/${tableNum}`).set(true);
+              await db.ref(`${ROOT}/occupiedTables/${tableNum}`).set(true);
             } else {
-              await db.ref(`caffemuseo_live/occupiedTables/${tableNum}`).remove();
+              await db.ref(`${ROOT}/occupiedTables/${tableNum}`).remove();
             }
           }
         } catch (err) {
           handleFirebaseError(err);
         }
         if (!sdkConnected) try {
-          await fetch(await restUrl(`caffemuseo_live/occupiedTables/${tableNum}`), {
+          await fetch(await restUrl(`${ROOT}/occupiedTables/${tableNum}`), {
             method: isOccupied ? "PUT" : "DELETE",
             headers: { "Content-Type": "application/json" },
             body: isOccupied ? "true" : null
@@ -1773,6 +2019,75 @@
 
     function saveState() {
       saveSettingsToCloud();
+    }
+
+    // =========================================================================
+    // NOTIFICHE POPUP DI SISTEMA (CELLULARE / TABLET / PC)
+    // =========================================================================
+    async function requestSystemNotificationPermission(silent = false) {
+      if (!("Notification" in window)) {
+        if (!silent) showToast("Notifiche popup non supportate da questo browser.");
+        return false;
+      }
+      if (Notification.permission === "granted") {
+        return true;
+      }
+      if (Notification.permission === "denied") {
+        if (!silent) {
+          alert("Le notifiche sono bloccate nelle impostazioni del browser per questo sito. Sbloccale dall'icona del lucchetto nella barra dell'indirizzo.");
+        }
+        return false;
+      }
+      try {
+        const res = await Notification.requestPermission();
+        return res === "granted";
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function enableStaffAlerts() {
+      unlockAudio();
+      playAlertSound("nuovo");
+      const granted = await requestSystemNotificationPermission(false);
+      if (granted) {
+        showToast("Audio e notifiche popup attivi!");
+        sendSystemPopupNotification(
+          "Notifiche attive",
+          "Riceverai qui gli avvisi di nuovi ordini e piatti pronti.",
+          "test-alert"
+        );
+      } else {
+        showToast("Audio attivo!");
+      }
+    }
+
+    function sendSystemPopupNotification(title, bodyText, tagName = "ordini-alert") {
+      if (isClientQrSession) return;
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+      try {
+        const opts = {
+          body: bodyText,
+          icon: appState.logoDataUrl || "icon-192.png",
+          badge: appState.logoDataUrl || "icon-192.png",
+          tag: tagName,
+          renotify: true,
+          vibrate: [250, 100, 250, 100, 350],
+          requireInteraction: false
+        };
+        if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.ready.then((reg) => {
+            if (reg && reg.showNotification) {
+              reg.showNotification(title, opts).catch(() => {});
+            }
+          }).catch(() => {});
+        }
+        const n = new Notification(title, opts);
+        n.onclick = function () {
+          try { window.focus(); } catch (e) {}
+          this.close();
+        };
+      } catch (e) {}
     }
 
     // =========================================================================
@@ -1810,16 +2125,23 @@
             osc.stop(now + offset + 0.36);
           });
         } else {
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = "triangle";
-          osc.frequency.setValueAtTime(660, now);
-          gain.gain.setValueAtTime(0.25, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start(now);
-          osc.stop(now + 0.31);
+          // Suono triplo ben udibile per arrivo nuovo ordine
+          [
+            { offset: 0, freq: 587.33 },
+            { offset: 0.16, freq: 783.99 },
+            { offset: 0.32, freq: 1046.50 }
+          ].forEach((note) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(note.freq, now + note.offset);
+            gain.gain.setValueAtTime(0.42, now + note.offset);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + note.offset + 0.28);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + note.offset);
+            osc.stop(now + note.offset + 0.29);
+          });
         }
       } catch (e) {}
     }
@@ -1872,28 +2194,89 @@
     document.addEventListener("visibilitychange", reacquireWakeLock);
 
     // =========================================================================
-    // LOGICA PIN STAFF
+    // LOGICA PIN STAFF (TASTIERA FISICA + TASTIERINO TOUCH + BLOCCO RIAPERTURE)
     // =========================================================================
     let currentPinBuffer = "";
+    let pinUnlockInProgress = false;
+    let staffPinVerifiedInSession = false;
+    const PIN_SESSION_KEY = "staff_unlocked_" + (demoCode || "live");
+
+    function markPinUnlockedLocally() {
+      staffPinVerifiedInSession = true;
+      try {
+        sessionStorage.setItem(PIN_SESSION_KEY, "1");
+      } catch (e) {}
+    }
+
+    function isPinUnlockedLocally() {
+      if (staffPinVerifiedInSession) return true;
+      try {
+        return sessionStorage.getItem(PIN_SESSION_KEY) === "1";
+      } catch (e) {
+        return false;
+      }
+    }
 
     function isStaffAuthorized() {
       if (!useFirebase) return true;
-      return Boolean(firebase.auth().currentUser);
+      const u = firebase.auth().currentUser;
+      if (!u) return false;
+      if (u.email === STAFF_EMAIL) {
+        markPinUnlockedLocally();
+        return true;
+      }
+      if (u.email === GESTORE_EMAIL) {
+        // Se il gestore e' entrato solo con password senza PIN staff, il PIN resta richiesto per Cucina/Bar/Camerieri
+        return isPinUnlockedLocally();
+      }
+      return false;
+    }
+
+    function openAdminFromPinScreen() {
+      document.getElementById("staffPinOverlay").classList.remove("open");
+      requestGestoreTab();
+    }
+
+    function focusPinKeyboardInput() {
+      const inp = document.getElementById("staffPinKeyboardInput");
+      const overlay = document.getElementById("staffPinOverlay");
+      if (inp && overlay && overlay.classList.contains("open")) {
+        [10, 80, 220, 450].forEach((ms) => {
+          setTimeout(() => {
+            if (overlay.classList.contains("open")) {
+              try { inp.focus(); } catch (e) {}
+            }
+          }, ms);
+        });
+      }
     }
 
     function checkStaffPinGate() {
-      if (isClientQrSession) {
-        document.getElementById("staffPinOverlay").classList.remove("open");
+      const overlay = document.getElementById("staffPinOverlay");
+      const pwdModalOpen = document.getElementById("pwdModal") && document.getElementById("pwdModal").classList.contains("open");
+      if (isClientQrSession || pinUnlockInProgress || pwdModalOpen || currentActiveTab === "gestore") {
+        overlay.classList.remove("open");
         return;
       }
       if (!authReady) return;
       if (!isStaffAuthorized()) {
-        currentPinBuffer = "";
-        updatePinDots();
-        document.getElementById("staffPinOverlay").classList.add("open");
+        if (!overlay.classList.contains("open")) {
+          currentPinBuffer = "";
+          syncPinInputsUI();
+          overlay.classList.add("open");
+          focusPinKeyboardInput();
+        }
       } else {
-        document.getElementById("staffPinOverlay").classList.remove("open");
+        overlay.classList.remove("open");
       }
+    }
+
+    function syncPinInputsUI() {
+      const inp = document.getElementById("staffPinKeyboardInput");
+      if (inp && inp.value !== currentPinBuffer) {
+        inp.value = currentPinBuffer;
+      }
+      updatePinDots();
     }
 
     function updatePinDots() {
@@ -1906,42 +2289,95 @@
       container.innerHTML = dotsHtml;
     }
 
+    function submitCurrentPin() {
+      if (pinUnlockInProgress || currentPinBuffer.length !== STAFF_PIN_LEN) return;
+      const pin = currentPinBuffer;
+      pinUnlockInProgress = true;
+      document.getElementById("pinErrorMsg").textContent = "Verifica PIN...";
+      firebase.auth().signInWithEmailAndPassword(STAFF_EMAIL, pin).then(() => {
+        markPinUnlockedLocally();
+        pinUnlockInProgress = false;
+        currentPinBuffer = "";
+        syncPinInputsUI();
+        document.getElementById("pinErrorMsg").textContent = "";
+        document.getElementById("staffPinOverlay").classList.remove("open");
+        unlockAudio();
+        requestSystemNotificationPermission(true);
+        showToast("Accesso Staff sbloccato!");
+      }).catch((err) => {
+        pinUnlockInProgress = false;
+        document.getElementById("pinErrorMsg").textContent = "PIN errato, riprova.";
+        setTimeout(() => {
+          currentPinBuffer = "";
+          syncPinInputsUI();
+          focusPinKeyboardInput();
+        }, 450);
+      });
+    }
+
+    function onPinKeyboardInput(rawVal) {
+      const digitsOnly = String(rawVal || "").replace(/\D/g, "").slice(0, STAFF_PIN_LEN);
+      currentPinBuffer = digitsOnly;
+      document.getElementById("pinErrorMsg").textContent = "";
+      syncPinInputsUI();
+      if (currentPinBuffer.length === STAFF_PIN_LEN) {
+        submitCurrentPin();
+      }
+    }
+
     function pressPinKey(digit) {
-      if (currentPinBuffer.length >= STAFF_PIN_LEN) return;
+      if (pinUnlockInProgress || currentPinBuffer.length >= STAFF_PIN_LEN) return;
       currentPinBuffer += digit;
       document.getElementById("pinErrorMsg").textContent = "";
-      updatePinDots();
-
+      syncPinInputsUI();
       if (currentPinBuffer.length === STAFF_PIN_LEN) {
-        const pin = currentPinBuffer;
-        firebase.auth().signInWithEmailAndPassword(STAFF_EMAIL, pin).then(() => {
-          currentPinBuffer = "";
-          updatePinDots();
-          document.getElementById("staffPinOverlay").classList.remove("open");
-          showToast("Accesso Staff sbloccato!");
-        }).catch(() => {
-          document.getElementById("pinErrorMsg").textContent = "PIN errato, riprova.";
-          setTimeout(() => {
-            currentPinBuffer = "";
-            updatePinDots();
-          }, 450);
-        });
+        submitCurrentPin();
       }
     }
 
     function clearPinInput() {
+      if (pinUnlockInProgress) return;
       currentPinBuffer = "";
       document.getElementById("pinErrorMsg").textContent = "";
-      updatePinDots();
+      syncPinInputsUI();
+      focusPinKeyboardInput();
     }
 
     function backspacePinInput() {
+      if (pinUnlockInProgress) return;
       currentPinBuffer = currentPinBuffer.slice(0, -1);
-      updatePinDots();
+      syncPinInputsUI();
+      focusPinKeyboardInput();
     }
 
+    // Intercetta i tasti fisici (riga numeri + tastierino numerico) anche senza focus sull'input
+    document.addEventListener("keydown", (e) => {
+      const overlay = document.getElementById("staffPinOverlay");
+      if (!overlay || !overlay.classList.contains("open")) return;
+      if (document.activeElement && document.activeElement.id === "staffPinKeyboardInput") return;
+      let digit = null;
+      if (/^[0-9]$/.test(e.key)) {
+        digit = e.key;
+      } else if (/^(Digit|Numpad)[0-9]$/.test(e.code || "")) {
+        digit = e.code.slice(-1);
+      }
+      if (digit !== null) {
+        e.preventDefault();
+        pressPinKey(digit);
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        backspacePinInput();
+      } else if (e.key === "Escape" || e.key === "Delete") {
+        e.preventDefault();
+        clearPinInput();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        submitCurrentPin();
+      }
+    }, true);
+
     function updateStaffPin() {
-      alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > staff > Reimposta password (6 cifre).");
+      alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
     // Pulisce vecchi Service Worker in cache se presenti
@@ -1971,7 +2407,7 @@
 
       if (tParam && tParam >= 1 && tParam <= 50) {
         isClientQrSession = true;
-        clientTable = tParam;
+        clientTable = Math.min(tParam, Math.max(1, appState.maxTables || 1));
         document.getElementById("topNav").style.display = "none";
         document.getElementById("clientDbLedWrap").style.display = "flex";
         switchTab("cliente");
@@ -1980,8 +2416,8 @@
         checkStaffPinGate();
         if (vParam && ["cliente", "cucina", "bar", "cameriere", "riepilogo"].includes(vParam)) {
           switchTab(vParam);
-        } else if (appState.qrMode === "single_qr") {
-          openClientTableSelector();
+        } else {
+          switchTab("cameriere");
         }
       }
       renderAllViews();
@@ -1995,6 +2431,7 @@
       document.querySelectorAll(".view-section").forEach((s) => {
         s.classList.toggle("active", s.id === `view-${tabName}`);
       });
+      checkStaffPinGate();
       renderAllViews();
     }
 
@@ -2076,7 +2513,7 @@
 
         if (typeof QRCode !== "undefined") {
           new QRCode(document.getElementById("qr-single"), {
-            text: baseUrl,
+            text: demoCode ? baseUrl + "?demo=" + demoCode : baseUrl,
             width: 170,
             height: 170,
             colorDark: "#000000",
@@ -2088,7 +2525,7 @@
       }
 
       for (let t = 1; t <= appState.maxTables; t++) {
-        const fullUrl = `${baseUrl}?tavolo=${t}`;
+        const fullUrl = `${baseUrl}?${demoCode ? "demo=" + demoCode + "&" : ""}tavolo=${t}`;
         const card = document.createElement("div");
         card.className = "qr-print-card";
         card.innerHTML = `
@@ -2120,7 +2557,15 @@
     // =========================================================================
     // 1. LOGICA CLIENTE
     // =========================================================================
+    function ensureValidClientTable() {
+      const maxT = Math.max(1, parseInt(appState.maxTables, 10) || 1);
+      if (!clientTable || clientTable < 1 || clientTable > maxT) {
+        clientTable = 1;
+      }
+    }
+
     function renderClientView() {
+      ensureValidClientTable();
       document.getElementById("waiterOrderBanner").style.display = waiterOrderMode ? "flex" : "none";
       document.getElementById("clientTableNum").textContent = clientTable;
       document.getElementById("confirmedTableNum").textContent = clientTable;
@@ -2257,6 +2702,13 @@
       });
 
       if (items.length === 0 || isSendingOrder) return;
+      const maxT = Math.max(1, parseInt(appState.maxTables, 10) || 1);
+      if (clientTable < 1 || clientTable > maxT) {
+        alert(`Il tavolo ${clientTable} non esiste (tavoli attivi: da 1 a ${maxT}). Seleziona un tavolo valido.`);
+        clientTable = 1;
+        renderClientView();
+        return;
+      }
 
       const nameInput = document.getElementById("clientNameInput");
       const customerName = nameInput.value.trim().slice(0, 20);
@@ -2331,38 +2783,81 @@
     // =========================================================================
     // 2. LOGICA ADMIN
     // =========================================================================
+    let sessionGestorePwd = "";
+
+    function isGestoreActuallyAuthenticated() {
+      if (gestoreUnlocked) return true;
+      if (!useFirebase) return false;
+      const u = firebase.auth().currentUser;
+      if (Boolean(u) && u.email === GESTORE_EMAIL) {
+        gestoreUnlocked = true;
+        return true;
+      }
+      return false;
+    }
+
     function requestGestoreTab() {
-      if (gestoreUnlocked) {
+      if (isGestoreActuallyAuthenticated()) {
+        gestoreUnlocked = true;
+        document.getElementById("staffPinOverlay").classList.remove("open");
+        document.getElementById("pwdModal").classList.remove("open");
         switchTab("gestore");
       } else {
-        document.getElementById("pwdInput").value = "";
+        const inp = document.getElementById("pwdInput");
+        inp.value = "";
         document.getElementById("pwdModal").classList.add("open");
+        setTimeout(() => { try { inp.focus(); } catch (e) {} }, 60);
       }
     }
 
-    function closePwdModal() {
+    function closePwdModal(skipPinCheck = false) {
       document.getElementById("pwdModal").classList.remove("open");
+      if (!skipPinCheck && !gestoreUnlocked) {
+        checkStaffPinGate();
+      }
     }
 
     function verifyGestorePwd() {
-      const val = document.getElementById("pwdInput").value;
+      const val = document.getElementById("pwdInput").value.trim();
+      if (!val) return;
       firebase.auth().signInWithEmailAndPassword(GESTORE_EMAIL, val).then(() => {
         gestoreUnlocked = true;
-        closePwdModal();
+        sessionGestorePwd = val;
+        document.getElementById("staffPinOverlay").classList.remove("open");
+        closePwdModal(true);
         switchTab("gestore");
-      }).catch(() => {
-        alert("Password errata.");
+        showToast("Accesso Admin attivo!");
+      }).catch((err) => {
+        const msg = (err && err.code === "auth/user-not-found")
+          ? "Utente gestore non trovato in Firebase (" + GESTORE_EMAIL + ")."
+          : "Password Admin errata (usa la password gestore, non il PIN staff).";
+        alert(msg);
       });
     }
 
     function logoutGestore() {
       gestoreUnlocked = false;
-      firebase.auth().signOut();
-      switchTab("cliente");
+      sessionGestorePwd = "";
+      if (useFirebase && firebase.auth().currentUser && firebase.auth().currentUser.email === GESTORE_EMAIL) {
+        firebase.auth().signOut().catch(() => {});
+      }
+      switchTab("cameriere");
+      showToast("Sezione Admin bloccata");
     }
 
     function changeMaxTables(delta) {
-      appState.maxTables = Math.min(50, Math.max(1, appState.maxTables + delta));
+      appState.maxTables = Math.min(demoCode ? licenseState.maxTables : 50, Math.max(1, appState.maxTables + delta));
+      saveState();
+    }
+
+    function setMaxTablesDirect(rawVal) {
+      const parsed = parseInt(rawVal, 10);
+      if (isNaN(parsed)) {
+        renderGestoreView();
+        return;
+      }
+      const maxAllowed = demoCode ? licenseState.maxTables : 50;
+      appState.maxTables = Math.min(maxAllowed, Math.max(1, parsed));
       saveState();
     }
 
@@ -2542,13 +3037,24 @@
         return;
       }
 
-      appState.products.push({
+      const newProd = {
         id: "p_" + Date.now(),
         cat,
         name,
         price,
         dept
+      };
+
+      // Se la categoria esiste già, inserisce il prodotto subito dopo l'ultimo prodotto di quella categoria
+      let lastIdxInCat = -1;
+      appState.products.forEach((p, idx) => {
+        if ((p.cat || "Altro") === cat) lastIdxInCat = idx;
       });
+      if (lastIdxInCat >= 0) {
+        appState.products.splice(lastIdxInCat + 1, 0, newProd);
+      } else {
+        appState.products.push(newProd);
+      }
 
       document.getElementById("newProdName").value = "";
       document.getElementById("newProdPrice").value = "";
@@ -2559,6 +3065,97 @@
 
     function deleteProduct(prodId) {
       appState.products = appState.products.filter((p) => p.id !== prodId);
+      saveState();
+    }
+
+    function getOrderedCategories() {
+      const cats = [];
+      appState.products.forEach((p) => {
+        const c = p.cat || "Altro";
+        if (!cats.includes(c)) cats.push(c);
+      });
+      return cats;
+    }
+
+    function rebuildProductsByCategoryOrder(catOrder, groupedMap) {
+      const next = [];
+      catOrder.forEach((c) => {
+        (groupedMap[c] || []).forEach((p) => next.push(p));
+      });
+      appState.products = next;
+    }
+
+    function moveProductInCategory(prodId, direction) {
+      const cats = getOrderedCategories();
+      const grouped = {};
+      cats.forEach((c) => { grouped[c] = []; });
+      appState.products.forEach((p) => {
+        const c = p.cat || "Altro";
+        grouped[c].push(p);
+      });
+
+      let moved = false;
+      for (const c of cats) {
+        const arr = grouped[c];
+        const idx = arr.findIndex((p) => p.id === prodId);
+        if (idx !== -1) {
+          const targetIdx = idx + direction;
+          if (targetIdx >= 0 && targetIdx < arr.length) {
+            const tmp = arr[idx];
+            arr[idx] = arr[targetIdx];
+            arr[targetIdx] = tmp;
+            moved = true;
+          }
+          break;
+        }
+      }
+
+      if (moved) {
+        rebuildProductsByCategoryOrder(cats, grouped);
+        saveState();
+      }
+    }
+
+    function changeCategoryDept(catName, newDept) {
+      let changed = false;
+      appState.products.forEach((p) => {
+        if ((p.cat || "Altro") === catName && p.dept !== newDept) {
+          p.dept = newDept;
+          changed = true;
+        }
+      });
+      if (changed) {
+        saveState();
+        showToast(`Categoria "${catName}" spostata su ${newDept.toUpperCase()}!`);
+      }
+    }
+
+    function changeProductDept(prodId, newDept) {
+      const prod = appState.products.find((p) => p.id === prodId);
+      if (prod && prod.dept !== newDept) {
+        prod.dept = newDept;
+        saveState();
+        showToast(`"${prod.name}" spostato su ${newDept.toUpperCase()}!`);
+      }
+    }
+
+    function moveCategory(catIndex, direction) {
+      const cats = getOrderedCategories();
+      const targetIdx = catIndex + direction;
+      if (targetIdx < 0 || targetIdx >= cats.length) return;
+
+      const grouped = {};
+      cats.forEach((c) => { grouped[c] = []; });
+      appState.products.forEach((p) => {
+        const c = p.cat || "Altro";
+        grouped[c].push(p);
+      });
+
+      const tmp = cats[catIndex];
+      cats[catIndex] = cats[targetIdx];
+      cats[targetIdx] = tmp;
+
+      rebuildProductsByCategoryOrder(cats, grouped);
       saveState();
     }
 
@@ -2589,6 +3186,11 @@
         venueInput.value = appState.venueName || "";
       }
       document.getElementById("gestoreMaxTables").textContent = appState.maxTables;
+      const maxInp = document.getElementById("gestoreMaxTablesInput");
+      if (maxInp && document.activeElement !== maxInp) {
+        maxInp.max = demoCode ? licenseState.maxTables : 50;
+        maxInp.value = appState.maxTables;
+      }
       document.getElementById("modePerTable").classList.toggle("selected", appState.qrMode === "per_table");
       document.getElementById("modeSingleQr").classList.toggle("selected", appState.qrMode === "single_qr");
 
@@ -2608,20 +3210,76 @@
 
       const list = document.getElementById("gestoreProductsList");
       list.innerHTML = "";
-      appState.products.forEach((p) => {
-        const row = document.createElement("div");
-        row.className = "admin-prod-item";
-        row.innerHTML = `
-          <div>
-            <div style="font-weight:800;">${p.name} • ${p.price.toFixed(2).replace(".", ",")} €</div>
-            <div style="font-size:0.8rem; color:var(--text-muted);">
-              ${p.cat} <span class="badge-dept ${p.dept === "cucina" ? "badge-cucina" : "badge-bar"}">${p.dept}</span>
+
+      const categories = getOrderedCategories();
+      if (categories.length === 0) {
+        list.innerHTML = `<div class="admin-box" style="color:var(--text-muted);">Nessun prodotto inserito.</div>`;
+      } else {
+        categories.forEach((cat, catIdx) => {
+          const catProducts = appState.products.filter((p) => (p.cat || "Altro") === cat);
+          const themeIdx = catIdx % 5;
+
+          const groupCard = document.createElement("div");
+          groupCard.className = "admin-cat-group";
+
+          const allCucina = catProducts.length > 0 && catProducts.every((p) => p.dept === "cucina");
+          const allBar = catProducts.length > 0 && catProducts.every((p) => p.dept === "bar");
+          const catDeptValue = allCucina ? "cucina" : (allBar ? "bar" : "misto");
+
+          const header = document.createElement("div");
+          header.className = `admin-cat-header cat-theme-${themeIdx}`;
+          header.style.flexWrap = "wrap";
+          header.innerHTML = `
+            <div style="display:flex; align-items:center; gap:6px; flex:1; min-width:140px;">
+              <span>${escHtml(cat)}</span>
+              <span style="font-size:0.78rem; opacity:0.8; font-weight:700;">(${catProducts.length})</span>
             </div>
-          </div>
-          <button class="btn-del" onclick="deleteProduct('${p.id}')">Elimina</button>
-        `;
-        list.appendChild(row);
-      });
+            <div class="admin-actions-row">
+              <select
+                title="Reparto dell'intera categoria"
+                onchange="if(this.value!=='misto') changeCategoryDept('${escHtml(cat).replace(/'/g, "\'")}', this.value)"
+                style="background:var(--bg); color:var(--text); border:1px solid var(--card-border); border-radius:8px; padding:5px 8px; font-size:0.78rem; font-weight:800; cursor:pointer;"
+              >
+                ${catDeptValue === "misto" ? `<option value="misto" selected>Reparto: MISTO</option>` : ""}
+                <option value="bar" ${catDeptValue === "bar" ? "selected" : ""}>BAR</option>
+                <option value="cucina" ${catDeptValue === "cucina" ? "selected" : ""}>CUCINA</option>
+              </select>
+              <button type="button" class="btn-move" title="Sposta categoria su" ${catIdx === 0 ? "disabled" : ""} onclick="moveCategory(${catIdx}, -1)">▲</button>
+              <button type="button" class="btn-move" title="Sposta categoria giù" ${catIdx === categories.length - 1 ? "disabled" : ""} onclick="moveCategory(${catIdx}, 1)">▼</button>
+            </div>
+          `;
+          groupCard.appendChild(header);
+
+          catProducts.forEach((p, prodIdx) => {
+            const row = document.createElement("div");
+            row.className = "admin-prod-item";
+            row.innerHTML = `
+              <div style="min-width:0; flex:1;">
+                <div style="font-weight:800;">${escHtml(p.name)} • ${p.price.toFixed(2).replace(".", ",")} €</div>
+                <div style="font-size:0.8rem; color:var(--text-muted); margin-top:4px; display:flex; align-items:center; gap:6px;">
+                  <span>Reparto:</span>
+                  <select
+                    onchange="changeProductDept('${p.id}', this.value)"
+                    class="badge-dept ${p.dept === "cucina" ? "badge-cucina" : "badge-bar"}"
+                    style="border:1px solid currentColor; cursor:pointer; padding:2px 6px;"
+                  >
+                    <option value="bar" style="background:#0b0e14; color:#38bdf8;" ${p.dept === "bar" ? "selected" : ""}>BAR</option>
+                    <option value="cucina" style="background:#0b0e14; color:#fb923c;" ${p.dept === "cucina" ? "selected" : ""}>CUCINA</option>
+                  </select>
+                </div>
+              </div>
+              <div class="admin-actions-row">
+                <button type="button" class="btn-move" title="Sposta prodotto su" ${prodIdx === 0 ? "disabled" : ""} onclick="moveProductInCategory('${p.id}', -1)">▲</button>
+                <button type="button" class="btn-move" title="Sposta prodotto giù" ${prodIdx === catProducts.length - 1 ? "disabled" : ""} onclick="moveProductInCategory('${p.id}', 1)">▼</button>
+                <button type="button" class="btn-del" onclick="deleteProduct('${p.id}')">Elimina</button>
+              </div>
+            `;
+            groupCard.appendChild(row);
+          });
+
+          list.appendChild(groupCard);
+        });
+      }
     }
 
     // =========================================================================
@@ -2780,15 +3438,25 @@
         .slice()
         .reverse()
         .map((ord) => {
-          const isAnyReady = ord.statusCucina === "pronto" || ord.statusBar === "pronto";
+          const isCucinaDone = ord.statusCucina === "pronto" || ord.statusCucina === "consegnato";
+          const isBarDone = ord.statusBar === "pronto" || ord.statusBar === "consegnato";
+          const isAnyReady = (isCucinaDone || isBarDone) && !ord.deliveredByWaiter;
+          const statusBadgeHtml = isAnyReady
+            ? `<span class="waiter-status-pill deliver">🔔 Ordine da consegnare</span>`
+            : `<span class="waiter-status-pill waiting">⏳ Attendi ordine</span>`;
+          const bottomBtnClass = isAnyReady ? "btn-waiter-delivered pending-delivery" : "btn-waiter-delivered";
+          const bottomBtnText = isAnyReady ? "⏳ Ordine in attesa di consegna — Clicca per consegnare" : "✓ Ordine consegnato";
           return `
             <div class="ticket-card ${isAnyReady ? "is-ready" : ""}">
-              <div class="ticket-top-row">
+              <div class="ticket-top-row" style="flex-wrap:wrap; gap:8px;">
                 <div class="ticket-table-line">
                   <span class="ticket-big-num">${ord.table}</span>
                   <span class="ticket-meta">tavolo • ${ord.time}${orderTag(ord)}</span>
                 </div>
-                ${readyByLabel(ord)}${isAnyReady ? `<span class="ready-pill-alert">🔔 DA RITIRARE!</span>` : ""}
+                <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
+                  ${statusBadgeHtml}
+                  ${readyByLabel(ord)}
+                </div>
               </div>
               ${ord.items
                 .map((i) => {
@@ -2804,8 +3472,8 @@
                   `;
                 })
                 .join("")}
-              <button class="btn-waiter-delivered" onclick="markOrderDeliveredByWaiter('${ord.id}')">
-                ✓ Ordine consegnato
+              <button class="${bottomBtnClass}" onclick="markOrderDeliveredByWaiter('${ord.id}')">
+                ${bottomBtnText}
               </button>
             </div>
           `;
@@ -2917,8 +3585,8 @@
       if (useFirebase) {
         for (const id of paidIds) {
           try {
-            if (db) await db.ref(`caffemuseo_live/orders/${id}`).remove();
-            await fetch(`${firebaseConfig.databaseURL}/caffemuseo_live/orders/${id}.json`, { method: "DELETE" });
+            if (db) await db.ref(`${ROOT}/orders/${id}`).remove();
+            await fetch(`${firebaseConfig.databaseURL}/${ROOT}/orders/${id}.json`, { method: "DELETE" });
           } catch (e) {}
         }
       }
