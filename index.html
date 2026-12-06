@@ -754,6 +754,13 @@
       transition: all 0.25s ease;
     }
 
+    .ticket-card.is-partial {
+      background: #431407;
+      border-color: var(--orange);
+      border-top-color: var(--orange);
+      box-shadow: 0 0 20px rgba(251, 146, 60, 0.28);
+    }
+
     .ticket-card.is-ready {
       background: var(--red-dark);
       border-color: var(--red);
@@ -795,6 +802,9 @@
       font-weight: 600;
       color: var(--text-muted);
     }
+    .ticket-card.is-partial .ticket-meta {
+      color: #fed7aa;
+    }
     .ticket-card.is-ready .ticket-meta,
     .ticket-card.is-unpaid .ticket-meta {
       color: #fca5a5;
@@ -831,6 +841,12 @@
       background: rgba(251, 191, 36, 0.16);
       border: 1.5px solid var(--accent);
       color: var(--accent);
+    }
+    .waiter-status-pill.partial {
+      background: var(--orange);
+      border: 1.5px solid #fed7aa;
+      color: #0b0e14;
+      box-shadow: 0 0 12px rgba(251, 146, 60, 0.45);
     }
     .waiter-status-pill.deliver {
       background: #fde047;
@@ -940,6 +956,11 @@
       font-size: 1.15rem;
       cursor: pointer;
       transition: all 0.2s ease;
+    }
+    .btn-waiter-delivered.partial-delivery {
+      background: var(--orange);
+      color: #0b0e14;
+      box-shadow: 0 4px 16px rgba(251, 146, 60, 0.4);
     }
     .btn-waiter-delivered.pending-delivery {
       background: var(--accent);
@@ -1181,7 +1202,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v15</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v16</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1240,7 +1261,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v15)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v16)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -2384,7 +2405,7 @@
 
     // Pulizia automatica vecchi Service Worker e Cache del browser per aggiornamento immediato a v14
     (async function purgeOldCachesAndSW() {
-      const APP_VER = "v15";
+      const APP_VER = "v16";
       try {
         let hadSW = false;
         if ("serviceWorker" in navigator) {
@@ -3456,16 +3477,32 @@
         .slice()
         .reverse()
         .map((ord) => {
-          const isCucinaDone = ord.statusCucina === "pronto" || ord.statusCucina === "consegnato";
-          const isBarDone = ord.statusBar === "pronto" || ord.statusBar === "consegnato";
-          const isAnyReady = (isCucinaDone || isBarDone) && !ord.deliveredByWaiter;
-          const statusBadgeHtml = isAnyReady
-            ? `<span class="waiter-status-pill deliver">🔔 Ordine da consegnare</span>`
-            : `<span class="waiter-status-pill waiting">⏳ Attendi ordine</span>`;
-          const bottomBtnClass = isAnyReady ? "btn-waiter-delivered pending-delivery" : "btn-waiter-delivered";
-          const bottomBtnText = isAnyReady ? "⏳ Ordine in attesa di consegna — Clicca per consegnare" : "✓ Ordine consegnato";
+          const hasCucina = ord.statusCucina && ord.statusCucina !== "none";
+          const hasBar = ord.statusBar && ord.statusBar !== "none";
+          const isCucinaDone = !hasCucina || ord.statusCucina === "pronto" || ord.statusCucina === "consegnato";
+          const isBarDone = !hasBar || ord.statusBar === "pronto" || ord.statusBar === "consegnato";
+          const isAllReady = (hasCucina || hasBar) && isCucinaDone && isBarDone && !ord.deliveredByWaiter;
+          const isPartialReady = !isAllReady && ((hasCucina && isCucinaDone) || (hasBar && isBarDone)) && !ord.deliveredByWaiter;
+
+          let cardStateClass = "";
+          let statusBadgeHtml = `<span class="waiter-status-pill waiting">⏳ Attendi ordine</span>`;
+          let bottomBtnClass = "btn-waiter-delivered";
+          let bottomBtnText = "✓ Ordine consegnato";
+
+          if (isAllReady) {
+            cardStateClass = "is-ready";
+            statusBadgeHtml = `<span class="waiter-status-pill deliver">🔔 Ordine da consegnare</span>`;
+            bottomBtnClass = "btn-waiter-delivered pending-delivery";
+            bottomBtnText = "🔔 Ordine pronto — Clicca per consegnare";
+          } else if (isPartialReady) {
+            cardStateClass = "is-partial";
+            statusBadgeHtml = `<span class="waiter-status-pill partial">🟠 In attesa di prodotti</span>`;
+            bottomBtnClass = "btn-waiter-delivered partial-delivery";
+            bottomBtnText = "🟠 In attesa di prodotti — Clicca per consegnare";
+          }
+
           return `
-            <div class="ticket-card ${isAnyReady ? "is-ready" : ""}">
+            <div class="ticket-card ${cardStateClass}">
               <div class="ticket-top-row" style="flex-wrap:wrap; gap:8px;">
                 <div class="ticket-table-line">
                   <span class="ticket-big-num">${ord.table}</span>
