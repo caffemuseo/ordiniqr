@@ -1181,6 +1181,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v14</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1239,7 +1240,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin</h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v14)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -2380,14 +2381,30 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    // Pulisce vecchi Service Worker in cache se presenti
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.getRegistrations().then((regs) => {
-        for (const r of regs) {
-          r.update().catch(() => {});
+    // Pulizia automatica vecchi Service Worker e Cache del browser per aggiornamento immediato a v14
+    (async function purgeOldCachesAndSW() {
+      const APP_VER = "v14";
+      try {
+        let hadSW = false;
+        if ("serviceWorker" in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          if (regs && regs.length > 0) {
+            hadSW = true;
+            await Promise.all(regs.map((r) => r.unregister().catch(() => {})));
+          }
         }
-      }).catch(() => {});
-    }
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          if (keys && keys.length > 0) {
+            await Promise.all(keys.map((k) => caches.delete(k).catch(() => {})));
+          }
+        }
+        if (hadSW && sessionStorage.getItem("sw_purged_" + APP_VER) !== "1") {
+          sessionStorage.setItem("sw_purged_" + APP_VER, "1");
+          window.location.reload();
+        }
+      } catch (e) {}
+    })();
 
     // =========================================================================
     // INIZIALIZZAZIONE
