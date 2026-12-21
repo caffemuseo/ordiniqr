@@ -1625,7 +1625,6 @@
       return `${firebaseConfig.databaseURL}/${path}.json?t=${Date.now()}${tok}`;
     }
 
-    // ---- CODA ORDINI OFFLINE (persistente sul telefono) ----
     const PENDING_KEY = LOCAL_KEY + "_pending_" + ROOT;
     let pendingQueue = [];
     try { pendingQueue = JSON.parse(localStorage.getItem(PENDING_KEY) || "[]"); if (!Array.isArray(pendingQueue)) pendingQueue = []; } catch (e) { pendingQueue = []; }
@@ -2481,8 +2480,6 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    // Service Worker: registrazione + controllo aggiornamenti.
-    // A ogni nuova versione alza APP_VER qui, la versione in alto e CACHE in sw.js.
     const APP_VER = "v19";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
