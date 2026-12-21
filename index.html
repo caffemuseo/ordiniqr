@@ -1645,20 +1645,14 @@
         for (const entry of pendingQueue.slice()) {
           const clean = { ...entry.order }; delete clean.pendingSync;
           try {
-            // Transazione "crea solo se non esiste": se l'ordine era gia arrivato
-            // (risposta persa), non lo sovrascrive e non azzera gli stati cucina/bar.
             try {
               await withTimeout(db.ref(`${ROOT}/orders/${clean.id}`).transaction((cur) => (cur === null ? clean : undefined)), 6000);
             } catch (txErr) {
-              // Se le regole non danno lettura al cliente, la transazione viene
-              // rifiutata: ripiega sulla scrittura normale (come prima).
               if (!String(txErr.code || txErr.message).toUpperCase().includes("PERMISSION")) throw txErr;
               await withTimeout(db.ref(`${ROOT}/orders/${clean.id}`).set(clean), 6000);
             }
             if (entry.table) await withTimeout(db.ref(`${ROOT}/occupiedTables/${entry.table}`).set(true), 6000);
-          } catch (e) {
-            break; // ancora offline: riproveremo al prossimo giro
-          }
+          } catch (e) { break; }
           pendingQueue = pendingQueue.filter((q) => q.order.id !== clean.id);
           savePendingQueue();
           const local = appState.orders.find((o) => o.id === clean.id);
@@ -1854,7 +1848,6 @@
         }
       }
 
-      // Gli ordini in coda offline non devono sparire a ogni sincronizzazione
       pendingQueue.forEach((q) => {
         if (q.order && !incomingOrders.some((o) => o.id === q.order.id)) incomingOrders.push({ ...q.order, pendingSync: true });
         if (q.table) incomingOcc[String(q.table)] = true;
@@ -2488,7 +2481,7 @@
 
     // Pulizia automatica vecchi Service Worker e Cache del browser per aggiornamento immediato a v14
     (async function purgeOldCachesAndSW() {
-      const APP_VER = "v16";
+      const APP_VER = "v18";
       try {
         let hadSW = false;
         if ("serviceWorker" in navigator) {
@@ -2895,7 +2888,7 @@
       }
       isSendingOrder = false;
       renderAllViews();
-      flushPendingOrders(); // se offline resta in coda e parte da solo
+      flushPendingOrders();
       if (!navigator.onLine) showToast("⏳ Offline: ordine salvato, partirà appena torna la rete");
     }
 
