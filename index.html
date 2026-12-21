@@ -6,8 +6,10 @@
   <meta name="theme-color" content="#0b0e14" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Ordini Museo" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <title>Ordini Tavoli - Caffè Museo</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
@@ -1205,7 +1207,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v17</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v19</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1236,6 +1238,7 @@
         Ordine ricevuto!<br>
         Lo portiamo al tavolo <span id="confirmedTableNum">1</span>.
       </div>
+      <p id="confirmedPendingNote" style="display:none; margin:10px 0 0; font-weight:900; color:#7c2d12;">⏳ Connessione assente: ordine salvato sul telefono, partirà da solo appena torna la rete. Non chiudere la pagina.</p>
       <p style="margin:10px 0 0; font-size:0.95rem; opacity:0.85;">Siete in più persone? Ognuno può inviare il proprio ordine: arrivano separati, numerati per il cameriere.</p>
       <button class="btn-order-again" onclick="startAnotherOrder()">
         Invia un altro ordine
@@ -1264,7 +1267,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v17)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v19)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1622,6 +1625,51 @@
       return `${firebaseConfig.databaseURL}/${path}.json?t=${Date.now()}${tok}`;
     }
 
+    // ---- CODA ORDINI OFFLINE (persistente sul telefono) ----
+    const PENDING_KEY = LOCAL_KEY + "_pending_" + ROOT;
+    let pendingQueue = [];
+    try { pendingQueue = JSON.parse(localStorage.getItem(PENDING_KEY) || "[]"); if (!Array.isArray(pendingQueue)) pendingQueue = []; } catch (e) { pendingQueue = []; }
+    let flushingPending = false;
+    function savePendingQueue() { try { localStorage.setItem(PENDING_KEY, JSON.stringify(pendingQueue)); } catch (e) {} }
+    function queuePendingOrder(order, tableNum) {
+      if (!pendingQueue.some((q) => q.order && q.order.id === order.id)) {
+        pendingQueue.push({ order: order, table: tableNum || null, queuedAt: Date.now() });
+        savePendingQueue();
+      }
+    }
+    function withTimeout(promise, ms) {
+      return Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+    }
+    async function flushPendingOrders() {
+      if (flushingPending || !useFirebase || !db || pendingQueue.length === 0) return;
+      flushingPending = true;
+      try {
+        for (const entry of pendingQueue.slice()) {
+          const clean = { ...entry.order }; delete clean.pendingSync;
+          try {
+            try {
+              await withTimeout(db.ref(`${ROOT}/orders/${clean.id}`).transaction((cur) => (cur === null ? clean : undefined)), 6000);
+            } catch (txErr) {
+              if (!String(txErr.code || txErr.message).toUpperCase().includes("PERMISSION")) throw txErr;
+              await withTimeout(db.ref(`${ROOT}/orders/${clean.id}`).set(clean), 6000);
+            }
+            if (entry.table) await withTimeout(db.ref(`${ROOT}/occupiedTables/${entry.table}`).set(true), 6000);
+          } catch (e) { break; }
+          pendingQueue = pendingQueue.filter((q) => q.order.id !== clean.id);
+          savePendingQueue();
+          const local = appState.orders.find((o) => o.id === clean.id);
+          if (local) delete local.pendingSync;
+          showToast("✅ Ordine in coda inviato!");
+        }
+      } finally {
+        flushingPending = false;
+        updateDbConnectionLed(sdkConnected);
+        renderAllViews();
+      }
+    }
+    window.addEventListener("online", () => flushPendingOrders());
+    setInterval(() => flushPendingOrders(), 15000);
+
     let licenseState = { loaded: false, exists: false, expiresAt: 0, maxTables: 6, name: "" };
     let serverOffset = 0;
 
@@ -1802,6 +1850,11 @@
         }
       }
 
+      pendingQueue.forEach((q) => {
+        if (q.order && !incomingOrders.some((o) => o.id === q.order.id)) incomingOrders.push({ ...q.order, pendingSync: true });
+        if (q.table) incomingOcc[String(q.table)] = true;
+      });
+      incomingOrders.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
       appState.orders = incomingOrders;
       appState.occupiedTables = incomingOcc;
       hasReceivedInitialCloudSync = true;
@@ -1852,6 +1905,7 @@
     }
 
     function forceCloudRefresh() {
+      flushPendingOrders();
       syncFromCloudRest(true);
     }
 
@@ -1863,7 +1917,7 @@
       const clientTxt = document.getElementById("clientDbLedText");
 
       const activeCount = Array.isArray(appState.orders) ? appState.orders.length : 0;
-      const label = customLabel || (dbPermissionError ? "Bloccato (Regole DB)" : (isDbOnline ? `Online (${activeCount})` : "Offline"));
+      const label = customLabel || ((dbPermissionError ? "Bloccato (Regole DB)" : (isDbOnline ? `Online (${activeCount})` : "Offline")) + (pendingQueue.length ? ` ⏳${pendingQueue.length} in coda` : ""));
 
       if (staffLed && staffTxt) {
         staffLed.classList.toggle("online", isDbOnline);
@@ -1897,6 +1951,7 @@
       db.ref(".info/connected").on("value", (snap) => {
         sdkConnected = snap.val() === true;
         updateDbConnectionLed(sdkConnected);
+        if (sdkConnected) flushPendingOrders();
       });
 
       // Ascolti separati: tutti leggono impostazioni e tavoli; gli ordini solo lo staff dopo il login
@@ -2427,19 +2482,16 @@
     }
 
     // Service Worker: registrazione + controllo aggiornamenti.
-    // A ogni nuova versione: alza APP_VER qui, la versione in alto a destra
-    // e CACHE_NAME in sw.js (devono coincidere, es. v18).
-    const APP_VER = "v17";
+    // A ogni nuova versione alza APP_VER qui, la versione in alto e CACHE in sw.js.
+    const APP_VER = "v19";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
           const reg = await navigator.serviceWorker.register("sw.js");
           reg.update().catch(() => {});
-          // Se arriva una versione nuova mentre l'app e aperta, ricarica una volta sola
           let reloading = false;
           navigator.serviceWorker.addEventListener("controllerchange", () => {
-            if (reloading) return;
-            if (sessionStorage.getItem("sw_reloaded_" + APP_VER) === "1") return;
+            if (reloading || sessionStorage.getItem("sw_reloaded_" + APP_VER) === "1") return;
             reloading = true;
             sessionStorage.setItem("sw_reloaded_" + APP_VER, "1");
             window.location.reload();
@@ -2480,6 +2532,7 @@
         }
       }
       renderAllViews();
+      flushPendingOrders();
     }
 
     function switchTab(tabName) {
@@ -2660,6 +2713,8 @@
 
       if (isTableOccupied && !clientOrderingAgain) {
         confirmedBox.classList.add("visible");
+        document.getElementById("confirmedPendingNote").style.display =
+          pendingQueue.some((q) => q.table === clientTable) ? "block" : "none";
         catalogContainer.style.display = "none";
         nameRow.style.display = "none";
         bottomBar.classList.remove("visible");
@@ -2812,10 +2867,14 @@
         items: items
       };
 
+      const wasTakeaway = takeawayMode;
+      newOrder.pendingSync = true;
       appState.orders.push(newOrder);
+      queuePendingOrder(newOrder, wasTakeaway ? null : newOrder.table);
+      if (!wasTakeaway) appState.occupiedTables[String(newOrder.table)] = true;
+      saveLocalCache();
       clientCart = {};
       clientOrderingAgain = false;
-      const wasTakeaway = takeawayMode;
       if (waiterOrderMode) {
         waiterOrderMode = false;
         takeawayMode = false;
@@ -2823,9 +2882,10 @@
         switchTab("cameriere");
         showToast(wasTakeaway ? `🛍️ Asporto ${newOrder.customerName} ritiro ${newOrder.pickupTime} inviato!` : `Ordine inviato al Tavolo ${newOrder.table}!`);
       }
-      await syncSingleOrderToCloud(newOrder);
-      if (!wasTakeaway) await syncTableOccupancyToCloud(newOrder.table, true);
       isSendingOrder = false;
+      renderAllViews();
+      flushPendingOrders();
+      if (!navigator.onLine) showToast("⏳ Offline: ordine salvato, partirà appena torna la rete");
     }
 
     function openClientTableSelector() {
@@ -3477,7 +3537,7 @@
 
             productsHTML += `
               <div class="ticket-prod-block">
-                <div class="ticket-prod-title">${item.qty}× ${item.name}</div>
+                <div class="ticket-prod-title">${item.qty}× ${escHtml(item.name)}</div>
                 <div class="progress-squares-row">${squaresHTML}</div>
               </div>
             `;
@@ -3590,7 +3650,7 @@
                   const deptStatus = i.dept === "cucina" ? ord.statusCucina : ord.statusBar;
                   return `
                     <div class="ticket-prod-title" style="font-size:1.1rem; margin-bottom:6px;">
-                      <span><strong>${i.qty}×</strong> ${i.name} (${doneCount}/${i.qty})</span>
+                      <span><strong>${i.qty}×</strong> ${escHtml(i.name)} (${doneCount}/${i.qty})</span>
                       <span class="badge-dept ${i.dept === "cucina" ? "badge-cucina" : "badge-bar"}">
                         ${i.dept} • ${deptStatus}
                       </span>
@@ -3631,7 +3691,7 @@
             const sub = i.qty * i.price;
             ordTotal += sub;
             rows += `<div style="display:flex; justify-content:space-between; padding:4px 0; font-size:1.05rem;">
-              <span>${i.qty}× ${i.name} (${i.dept})</span>
+              <span>${i.qty}× ${escHtml(i.name)} (${i.dept})</span>
               <span>${sub.toFixed(2).replace(".", ",")} €</span>
             </div>`;
           });
@@ -3803,7 +3863,7 @@
                 .map(
                   (i) => `
                   <div style="display:flex; justify-content:space-between; font-size:1.05rem; padding:4px 0;">
-                    <span><strong>${i.qty}×</strong> ${i.name}</span>
+                    <span><strong>${i.qty}×</strong> ${escHtml(i.name)}</span>
                     <span>${(i.qty * i.price).toFixed(2).replace(".", ",")} €</span>
                   </div>
                 `
